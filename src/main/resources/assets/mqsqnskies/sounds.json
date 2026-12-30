@@ -74,9 +74,34 @@
    "mqsqnskies:epic"
   ]
  },
- "legendary": {
+ "ui_open": {
   "sounds": [
-   "mqsqnskies:legendary"
+   "mqsqnskies:ui_open"
+  ]
+ },
+ "ui_close": {
+  "sounds": [
+   "mqsqnskies:ui_close"
+  ]
+ },
+ "ui_tab": {
+  "sounds": [
+   "mqsqnskies:ui_tab"
+  ]
+ },
+ "ui_click": {
+  "sounds": [
+   "mqsqnskies:ui_click"
+  ]
+ },
+ "ui_hover": {
+  "sounds": [
+   "mqsqnskies:ui_hover"
+  ]
+ },
+ "ui_select": {
+  "sounds": [
+   "mqsqnskies:ui_select"
   ]
  }
 }

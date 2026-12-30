@@ -25,9 +25,8 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 - No sky in the Nether. Shader packs (Iris) may override or hide the effects.
 - Several particle effects share a shape or motion and differ in the combination.
 
-## 0.5.0: Payment alerts (not yet built or tested in game)
-- "Payments" tab: thresholds (K/M/B), tiers, sounds, popup options, test buttons
-- Matches only server lines of the exact form `name paid you $amount`
-- Custom sounds: .ogg files in config/mqsqnskies-sounds
-- Skin faces come from Mojang's API, with a letter fallback
-- Not included yet: popup blur, animation style choice, menu redesign, 30 themes, menu sounds
+## 0.6.0 (not yet built or tested in game)
+- Menu redesign, 36 menu-only themes with particles, favorites, search, seasonal option
+- Menu animations and six UI sounds with their own toggles and volume
+- Payment sound only: on/off, sound, minimum (K/M/B), volume, test
+- Not included: blur slider, custom sound files

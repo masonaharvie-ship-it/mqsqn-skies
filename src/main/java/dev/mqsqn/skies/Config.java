@@ -16,16 +16,22 @@ public final class Config {
     public static final class PartOpts { public float intensity = 1, size = 1, speed = 1, opacity = 1; public boolean rainbow; }
 
     public int sky = 7, theme = 0;
-    public float master = .5f, menuScale = 1, menuOpacity = .3f;
+    public float master = .5f, menuScale = 1, menuOpacity = .55f;
     public boolean skies = true, particles = true, backdrop = true;
     public Map<Integer, SkyOpts> skyOpts = new HashMap<>();
     public Map<String, PartOpts> active = new LinkedHashMap<>();
     public Set<Integer> favorites = new HashSet<>();
 
-    public boolean payments = true, popup = true, popupTop;
-    public String sound = "cash_register", bigSound = "jackpot";
-    public float volume = .8f, pitch = 1, popupSeconds = 5, popupScale = 1, popupOpacity = 1, popupParticles = 1;
-    public double soundMin = 1, popupMin = 1e6, enhancedAt = 1e6, epicAt = 1e8, legendaryAt = 1e9;
+    public boolean payments = true;
+    public String sound = "cash_register";
+    public float volume = .8f;
+    public double soundMin = 1;
+    public boolean[] uiOn = {true, true, true, true, true, true};
+    public float[] uiVolume = {.7f, .7f, .6f, .5f, .25f, .6f};
+    public int menuTheme = 0, pDirection = 0;
+    public boolean themeParticles = true, seasonal;
+    public float pDensity = .7f, pSpeed = 1, pSize = 1, pOpacity = .85f, pIntensity = 1;
+    public Set<Integer> themeFavorites = new HashSet<>();
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mqsqnskies.json");
