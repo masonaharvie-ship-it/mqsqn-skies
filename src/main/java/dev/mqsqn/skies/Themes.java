@@ -32,14 +32,14 @@ final class Themes {
         t("Golden Sunset",2,0x6A2A22,0xF0A030,0xFFC040,CLOUDS,DUST,0xFFE08A,"Golden clouds and glowing motes."),
         t("Midnight Garden",2,0x080530,0x2E1878,0x7A5CFF,MOON,FIREFLY,0xC8A8FF,"A quiet moonlit garden."),
         t("Butterfly Garden",2,0x3A6AC8,0xC8D8A8,0xC86AFF,FLOWERS,BUTTERFLY,0xC87AFF,"Butterflies over the flowers."),
-        t("Lavender Dreams",2,0x3A2A78,0xB89AE8,0xB08CFF,FLOWERS,DUST,0xE0C8FF,"Calm lavender haze."),
-        t("Cherry Blossom Night",2,0x0E0430,0x6A1C6A,0xFF6AC0,TREE,PETAL,0xFF7AC8,"Pink petals under a night moon."),
         t("Magical Stardust",3,0x22065A,0x9A2AD8,0xC040FF,NEBULA,DUST,0xF0B8FF,"Sparkling magical dust."),
         t("Fairy Dust",3,0x3A0A8A,0xC050E8,0xE878FF,HEARTS,DUST,0xFFE8FF,"Tiny lights dancing."),
         t("Moonlight",3,0x040C34,0x2C4A9A,0x6A9AFF,MOON,STAR,0xD8E8FF,"Pale light and falling stars."),
         t("Mystic Purple",3,0x1C044A,0x7A1AC8,0x9B30FF,CLOUDS,DUST,0xC880FF,"Deep violet clouds."),
         t("Celestial",3,0x06104A,0x2A50B0,0x88B0FF,PLANET,STAR,0xFFF4C0,"A heavenly star field."),
         t("Dreamscape",3,0x6A4AC0,0xFFA8D0,0xFF90D8,CLOUDS,BUBBLE,0xFFD8F0,"Pastel clouds and bubbles."),
+        t("Lavender Dreams",2,0x3A2A78,0xB89AE8,0xB08CFF,FLOWERS,DUST,0xE0C8FF,"Calm lavender haze."),
+        t("Cherry Blossom Night",2,0x0E0430,0x6A1C6A,0xFF6AC0,TREE,PETAL,0xFF7AC8,"Pink petals under a night moon."),
         t("Aurora",3,0x04142E,0x10507A,0x3AF0A8,AURORA,STAR,0xC8FFE8,"Northern lights overhead."),
         t("Phoenix",3,0x2A0404,0xC83A08,0xFF5020,CLOUDS,EMBER,0xFFC040,"Rising fire sparks."),
         t("Crystal Cave",3,0x041A38,0x3A2A9A,0x40E8FF,FLAKES,DUST,0x90FFF8,"Glinting crystals."),
@@ -65,135 +65,52 @@ final class Themes {
     private static float frac(double v) { return (float) (v - Math.floor(v)); }
     private static double now() { return (System.nanoTime() / 1.0e9) % 3600; }
 
-    /** The scene behind cards, the preview and the whole menu. Shapes stay inside the box. */
-    static void scene(GuiGraphics g, Theme th, float x, float y, float w, float h, float a) {
-        g.fillGradient((int) x, (int) y, (int) (x + w), (int) (y + h), rgb(th.top(), a), rgb(th.bottom(), a));
+    /** Theme artwork: index matches textures/gui/t<n>.png. */
+    static void art(GuiGraphics g, int id, float x, float y, float w, float h, float a) {
+        Art.draw(g, "t" + id, 264, 162, x, y, w, h, rgb(0xFFFFFF, a));
+    }
+
+    private static String spriteName(int kind) {
+        return switch (kind) {
+            case PETAL -> "petal"; case SNOW -> "snow"; case LEAF -> "leaf"; case BUBBLE -> "bubble";
+            case BUTTERFLY -> "butterfly"; case HEART -> "heart"; case STAR -> "spark"; default -> "glow";
+        };
+    }
+
+    /** Flower, frost or light clusters hugging the menu edges. */
+    static void corners(GuiGraphics g, Theme th, float w, float h, float a) {
+        if (!Config.get.themeParticles) return;
+        int kind = th.particle();
+        boolean flowers = kind == PETAL;
+        String name = flowers ? "blossom" : spriteName(kind);
+        int tex = flowers ? 96 : 64;
+        float[][] spots = {{0, 8}, {w - 4, h - 6}, {4, h - 4}};
         float t = (float) now();
-        Random r = new Random(th.name().hashCode());
-        int dark = mix(th.top(), 0, .45f);
-        for (int i = 0; i < (w < 100 ? 6 : 18); i++)
-            Ui.particle(g, x + 3 + r.nextFloat() * (w - 6), y + 3 + r.nextFloat() * h * .6f, 1 + r.nextFloat(), 1,
-                rgb(0xFFFFFF, a * (.35f + .3f * (float) Math.sin(t * 2 + i))));
-        switch (th.scene()) {
-            case TREE -> {
-                disc(g, x + w * .68f, y + h * .3f, h * .14f, 0xFFE0FF, a);
-                Ui.fill(g, x + w * .08f, y + h * .3f, w * .04f, h * .7f, 2, rgb(dark, a));
-                Ui.fill(g, x + w * .08f, y + h * .34f, w * .28f, h * .04f, 2, rgb(dark, a));
-                for (int i = 0; i < 26; i++) disc(g, x + w * (.07f + r.nextFloat() * .32f), y + h * (.1f + r.nextFloat() * .36f), h * (.03f + r.nextFloat() * .05f), th.tint(), a * .85f);
-                hills(g, x, y, w, h, dark, a);
+        for (int s = 0; s < spots.length; s++) {
+            Random r = new Random(s * 77L + 3);
+            for (int i = 0; i < 11; i++) {
+                float dist = r.nextFloat(), ang = r.nextFloat() * 6.283f;
+                float x = spots[s][0] + (float) Math.cos(ang) * dist * 58, y = spots[s][1] + (float) Math.sin(ang) * dist * 34;
+                float size = (28 - dist * 16) * (flowers ? 1 : .7f);
+                int color = i % 3 == 0 ? mix(th.tint(), 0xFFFFFF, .5f) : th.tint();
+                Art.sprite(g, "glow", 64, x, y, size * 1.8f, 0, 1, rgb(th.accent(), a * .35f));
+                Art.sprite(g, name, tex, x, y, size, ang + (float) Math.sin(t * .8 + i) * .15f, 1, rgb(color, a * .95f));
             }
-            case PINES -> {
-                hills(g, x, y, w, h, 0xC8D8FF, a * .8f);
-                for (int i = 0; i < 5; i++) pine(g, x + w * (.1f + i * .2f), y + h * .88f, h * (.3f + r.nextFloat() * .25f), w * .07f, dark, a);
-            }
-            case WOODS -> {
-                for (int i = 0; i < 7; i++) {
-                    float cx = x + w * (.08f + i * .14f), top = y + h * (.25f + r.nextFloat() * .25f);
-                    Ui.fill(g, cx - w * .015f, top, w * .03f, y + h - top, 1, rgb(dark, a));
-                    disc(g, cx, top, Math.min(w * .07f, h * .2f), mix(th.bottom(), dark, r.nextFloat() * .7f), a);
-                }
-                hills(g, x, y, w, h, dark, a);
-            }
-            case PUMPKIN -> {
-                disc(g, x + w * .65f, y + h * .28f, h * .16f, 0xFFC040, a);
-                hills(g, x, y, w, h, dark, a);
-                disc(g, x + w * .28f, y + h * .72f, h * .17f, 0xF07010, a);
-                Ui.fill(g, x + w * .27f, y + h * .5f, w * .02f, h * .08f, 1, rgb(0x3A6020, a));
-                for (float dx : new float[] {-.05f, .03f}) Ui.fill(g, x + w * (.28f + dx), y + h * .67f, w * .03f, h * .05f, 1, rgb(0xFFF060, a));
-                Ui.fill(g, x + w * .23f, y + h * .78f, w * .1f, h * .03f, 1, rgb(0xFFF060, a));
-            }
-            case FLOWERS -> {
-                hills(g, x, y, w, h, mix(0x2A7A3A, th.top(), .3f), a);
-                for (int i = 0; i < 22; i++) disc(g, x + w * (.05f + r.nextFloat() * .9f), y + h * (.72f + r.nextFloat() * .22f), h * .025f, i % 3 == 0 ? 0xFFFFFF : th.tint(), a);
-            }
-            case FLAKES -> {
-                for (int i = 0; i < 3; i++) {
-                    float cx = x + w * (.22f + i * .28f), cy = y + h * (.3f + (i % 2) * .15f), s = h * .13f;
-                    for (int k = 0; k < 3; k++) line(g, cx, cy, s * 2, 1.2f, k * 1.047f + t * .1f, rgb(0xFFFFFF, a));
-                }
-                hills(g, x, y, w, h, 0xA8D0FF, a * .7f);
-            }
-            case SEA -> {
-                disc(g, x + w * .5f, y + h * .5f, h * .15f, 0xFFF0A0, a);
-                Ui.fill(g, x, y + h * .6f, w, h * .4f, 0, rgb(dark, a * .85f));
-                for (int i = 0; i < 9; i++) Ui.fill(g, x + w * (.3f + r.nextFloat() * .3f), y + h * (.64f + i * .035f), w * .1f, 1, 0, rgb(th.tint(), a * (.5f + .4f * (float) Math.sin(t * 2 + i))));
-            }
-            case HEARTS -> { for (int i = 0; i < 4; i++) heart(g, x + w * (.2f + i * .2f), y + h * (.35f + .08f * (float) Math.sin(t + i * 2)), h * (i == 1 ? .14f : .08f), rgb(th.tint(), a)); }
-            case BURSTS -> { for (int i = 0; i < 3; i++) burst(g, x + w * (.22f + i * .28f), y + h * (.34f + (i % 2) * .1f), h * .22f, frac(t * .35 + i * .33), i == 1 ? 0xFFD45A : th.accent(), a); }
-            case CLOUDS -> { for (int i = 0; i < 16; i++) disc(g, x + w * (.12f + r.nextFloat() * .76f) + (float) Math.sin(t * .2 + i) * w * .015f, y + h * (.68f + r.nextFloat() * .2f), h * (.07f + r.nextFloat() * .05f), mix(th.bottom(), 0xFFFFFF, .15f + r.nextFloat() * .3f), a * .6f); }
-            case MOON -> { disc(g, x + w * .5f, y + h * .3f, h * .16f, 0xE8E8FF, a); hills(g, x, y, w, h, dark, a); }
-            case NEBULA -> { for (int i = 0; i < 9; i++) Ui.particle(g, x + w * (.25f + r.nextFloat() * .5f), y + h * (.3f + r.nextFloat() * .4f), h * .25f, 1, rgb(i % 2 == 0 ? th.accent() : th.tint(), a * .25f)); }
-            case PLANET -> {
-                disc(g, x + w * .68f, y + h * .38f, h * .18f, th.accent(), a);
-                line(g, x + w * .68f, y + h * .38f, h * .65f, 2, -.3f, rgb(th.tint(), a * .8f));
-            }
-            case GRID -> {
-                for (int i = 0; i < 6; i++) Ui.fill(g, x, y + h * (.55f + i * i * .018f), w, 1, 0, rgb(th.tint(), a * .8f));
-                for (int i = 0; i <= 8; i++) Ui.fill(g, x + w * i / 8f - (i == 8 ? 1 : 0), y + h * .55f, 1, h * .45f, 0, rgb(th.accent(), a * .6f));
-            }
-            case AURORA -> {
-                for (int i = 0; i < 24; i++) Ui.fill(g, x + w * i / 24f, y + h * (.18f + .12f * (float) Math.sin(t * .6 + i * .4)), w / 30f, h * .4f, 2, rgb(mix(th.accent(), 0x9A50FF, i / 24f), a * .35f));
-                hills(g, x, y, w, h, dark, a);
-            }
-            case SPIRAL -> {
-                for (int i = 0; i < (w < 100 ? 30 : 70); i++) {
-                    float d = i / (w < 100 ? 30f : 70f), ang = d * 9 + (i % 2) * 3.14159f + t * .15f;
-                    Ui.particle(g, x + w * .5f + (float) Math.cos(ang) * d * w * .36f, y + h * .46f + (float) Math.sin(ang) * d * h * .3f, 2.2f - d, 1, rgb(mix(0xFFFFFF, th.accent(), d), a));
-                }
-            }
-            default -> { for (int i = 0; i < 30; i++) Ui.fill(g, x + w * i / 30f, y + h * (.3f + .18f * (float) Math.sin(t + i * .3)), w / 30f, h * .2f, 0, rgb(java.awt.Color.HSBtoRGB(i / 30f + t * .03f, .5f, 1f), a * .45f)); }
         }
     }
 
-    private static void disc(GuiGraphics g, float cx, float cy, float r, int color, float a) { Ui.fill(g, cx - r, cy - r, r * 2, r * 2, r, rgb(color, a)); }
-    private static void hills(GuiGraphics g, float x, float y, float w, float h, int color, float a) {
-        int n = w < 100 ? 12 : 32;
-        for (int i = 0; i < n; i++) {
-            float top = h * (.82f + .05f * (float) Math.sin(i * 14.4 / n) + .03f * (float) Math.sin(i * 41.6 / n));
-            Ui.fill(g, x + w * i / n, y + top, w / n + .3f, h - top, 0, rgb(color, a));
-        }
-    }
-    private static void pine(GuiGraphics g, float cx, float base, float height, float half, int color, float a) {
-        for (int i = 0; i < 8; i++) {
-            float hw = half * (i + 1) / 8f;
-            Ui.fill(g, cx - hw, base - height + height * i / 8f, hw * 2, height / 8f + .5f, 0, rgb(color, a));
-        }
-    }
-    private static void line(GuiGraphics g, float cx, float cy, float len, float thick, float angle, int color) {
-        g.pose().pushMatrix();
-        g.pose().translate(cx, cy);
-        g.pose().rotate(angle);
-        Ui.fill(g, -len / 2, -thick / 2, len, thick, thick / 2, color);
-        g.pose().popMatrix();
-    }
-    private static void heart(GuiGraphics g, float cx, float cy, float s, int color) {
-        g.pose().pushMatrix();
-        g.pose().translate(cx, cy);
-        g.pose().rotate(.7854f);
-        Ui.fill(g, -s * .6f, -s * .6f, s * 1.2f, s * 1.2f, 1, color);
-        Ui.fill(g, -s * 1.2f, -s * .6f, s * 1.2f, s * 1.2f, s * .6f, color);
-        Ui.fill(g, -s * .6f, -s * 1.2f, s * 1.2f, s * 1.2f, s * .6f, color);
-        g.pose().popMatrix();
-    }
-    private static void burst(GuiGraphics g, float cx, float cy, float r, float k, int color, float a) {
-        for (int i = 0; i < 14; i++) {
-            double ang = i * .4488;
-            Ui.particle(g, cx + (float) Math.cos(ang) * r * k, cy + (float) Math.sin(ang) * r * k, 2.5f * (1 - k) + .8f, 1, rgb(color, a * (1 - k)));
-        }
-    }
-
-    /** Animated theme decorations over the menu, at three depths. */
+    /** Animated decorations over the menu, at different depths. */
     static void particles(GuiGraphics g, Theme th, float w, float h) {
         Config c = Config.get;
         if (!c.themeParticles) return;
         int kind = th.particle();
         double t = now() * c.pSpeed;
         Random r = new Random(kind * 31L + 5);
-        int count = Math.round((kind == FIREWORK ? 40 : kind == BUTTERFLY ? 14 : 70) * c.pDensity);
+        int count = Math.round((kind == FIREWORK ? 40 : kind == BUTTERFLY ? 12 : kind == RAIN ? 80 : 48) * c.pDensity);
         boolean up = kind == EMBER || kind == BUBBLE || kind == HEART;
         boolean hover = kind == FIREFLY || kind == BUTTERFLY || kind == DUST || kind == STAR;
         for (int i = 0; i < count; i++) {
-            float px = r.nextFloat(), py = r.nextFloat(), depth = .4f + r.nextFloat() * .6f, ph = r.nextFloat() * 6.283f;
+            float px = r.nextFloat(), py = r.nextFloat(), depth = .35f + r.nextFloat() * .65f, ph = r.nextFloat() * 6.283f;
             double move = t * depth * (kind == RAIN ? .5 : hover ? .01 : .06);
             float dx = 0, dy = 0;
             switch (c.pDirection) {
@@ -204,47 +121,37 @@ final class Themes {
                 default -> { dy = (float) (up ? -move : move); if (kind == PETAL || kind == LEAF) dx = (float) move * .5f; }
             }
             float sway = kind == RAIN ? 0 : (float) Math.sin(t * depth + ph) * .025f * c.pIntensity;
-            float x = frac(px + dx + sway) * (w + 20) - 10, y = frac(py + dy + (hover ? Math.cos(t * .7 * depth + ph) * .03 : 0)) * (h + 20) - 10;
-            float s = (2 + depth * 4) * c.pSize, a = c.pOpacity * (.4f + .6f * depth);
-            float spin = ph + (float) t * depth * .8f;
+            float x = frac(px + dx + sway) * (w + 30) - 15, y = frac(py + dy + (hover ? Math.cos(t * .7 * depth + ph) * .03 : 0)) * (h + 30) - 15;
+            float s = (4 + depth * depth * 11) * c.pSize, a = c.pOpacity * (.4f + .6f * depth);
+            float spin = ph + (float) t * (depth - .65f) * 2.5f;
+            float flip = .35f + .65f * Math.abs((float) Math.sin(t * 2 * depth + ph));
             switch (kind) {
-                case PETAL, LEAF -> {
-                    int col = kind == LEAF ? (i % 3 == 0 ? 0xE83A1A : i % 3 == 1 ? 0xFFC02A : th.tint()) : th.tint();
-                    g.pose().pushMatrix();
-                    g.pose().translate(x, y);
-                    g.pose().rotate(spin);
-                    Ui.fill(g, -s, -s * .55f, s * 2, s * 1.1f, s * .55f, rgb(col, a));
-                    Ui.fill(g, -s * .5f, -.4f, s, .8f, 0, rgb(0xFFFFFF, a * .5f));
-                    g.pose().popMatrix();
-                }
-                case SNOW -> {
-                    if (depth > .75f) for (int k = 0; k < 3; k++) line(g, x, y, s * 1.8f, .8f, spin * .3f + k * 1.047f, rgb(th.tint(), a));
-                    else disc(g, x, y, s * .4f, th.tint(), a);
-                }
-                case BUBBLE -> { Ui.outline(g, x - s, y - s, s * 2, s * 2, s, rgb(th.tint(), a)); disc(g, x - s * .35f, y - s * .35f, s * .18f, 0xFFFFFF, a); }
-                case BUTTERFLY -> {
-                    float flap = .35f + .65f * Math.abs((float) Math.sin(t * 7 * depth + ph));
-                    disc(g, x - s * flap, y, s * flap, th.tint(), a);
-                    disc(g, x + s * flap, y, s * flap, th.tint(), a);
-                    Ui.fill(g, x - .5f, y - s, 1, s * 2, .5f, rgb(0x20102A, a));
-                }
-                case HEART -> heart(g, x, y, s * .7f, rgb(th.tint(), a));
-                case CONFETTI -> line(g, x, y, s * 1.6f, s * .6f, spin * 3, rgb(java.awt.Color.HSBtoRGB(px, .5f, 1f), a));
-                case RAIN -> line(g, x, y, s * 3, .8f, c.pDirection >= 3 ? 0 : 1.5708f, rgb(th.tint(), a * .7f));
-                case FIREWORK -> line(g, x, y, s, s * .4f, spin * 3, rgb(java.awt.Color.HSBtoRGB(px, .6f, 1f), a * .8f));
+                case PETAL -> Art.sprite(g, "petal", 64, x, y, s * 1.25f, spin, flip, rgb(th.tint(), a));
+                case LEAF -> Art.sprite(g, "leaf", 64, x, y, s * 1.3f, spin, flip, rgb(i % 3 == 0 ? 0xF0481E : i % 3 == 1 ? 0xFFC02A : th.tint(), a));
+                case SNOW -> Art.sprite(g, depth > .65f ? "snow" : "glow", 64, x, y, s, spin * .4f, 1, rgb(th.tint(), a));
+                case BUBBLE -> Art.sprite(g, "bubble", 64, x, y, s * 1.3f, 0, 1, rgb(th.tint(), a));
+                case BUTTERFLY -> Art.sprite(g, "butterfly", 64, x, y, s * 1.8f, (float) Math.sin(t + ph) * .4f,
+                    .25f + .75f * Math.abs((float) Math.sin(t * 7 * depth + ph)), rgb(th.tint(), a));
+                case HEART -> Art.sprite(g, "heart", 64, x, y, s * 1.2f, (float) Math.sin(t + ph) * .3f, 1, rgb(th.tint(), a));
+                case CONFETTI, FIREWORK -> Art.sprite(g, "glow", 64, x, y, s, spin * 3, .45f, rgb(java.awt.Color.HSBtoRGB(px, .55f, 1f), a));
+                case RAIN -> Art.sprite(g, "glow", 64, x, y, s * 2.2f, c.pDirection >= 3 ? 1.571f : .25f, .12f, rgb(th.tint(), a));
                 default -> {
                     float pulse = .6f + .4f * (float) Math.sin(t * 3 * depth + ph * 3);
-                    Ui.particle(g, x, y, s * (kind == FIREFLY ? 1.4f : 1), 1, rgb(th.tint(), a * pulse * Math.min(1, .4f + c.pIntensity * .6f)));
+                    Art.sprite(g, i % 4 == 0 ? "spark" : "glow", 64, x, y, s * 1.2f, 0, 1, rgb(th.tint(), a * pulse * Math.min(1, .4f + c.pIntensity * .6f)));
                 }
             }
         }
         if (kind == STAR) { // shooting star
             float k = frac(now() * .22);
-            if (k < .3f) line(g, w * (.2f + k * 1.6f), h * (.08f + k * .9f), 50 * c.pSize, 1.3f, .45f, rgb(0xFFFFFF, c.pOpacity * (1 - k / .3f)));
+            if (k < .3f) Art.draw(g, "comet", 256, 96, w * (.2f + k * 1.6f), h * (.05f + k * .5f), 90 * c.pSize, 34 * c.pSize, rgb(0xFFFFFF, c.pOpacity * (1 - k / .3f)));
         }
         if (kind == FIREWORK) for (int i = 0; i < 2; i++) {
             float k = frac(t * .3 + i * .5);
-            burst(g, w * (i == 0 ? .2f : .78f), h * (i == 0 ? .22f : .3f), 55 * c.pSize, k, i == 0 ? 0xFFD45A : 0xFF6AD0, c.pOpacity);
+            for (int j = 0; j < 18; j++) {
+                double ang = j * .349;
+                Art.sprite(g, "glow", 64, w * (i == 0 ? .2f : .78f) + (float) Math.cos(ang) * 60 * k, h * (i == 0 ? .22f : .3f) + (float) Math.sin(ang) * 60 * k + k * k * 14,
+                    10 * (1 - k) + 3, 0, 1, rgb(i == 0 ? 0xFFD45A : 0xFF6AD0, c.pOpacity * (1 - k)));
+            }
         }
     }
 }

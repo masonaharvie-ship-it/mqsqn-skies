@@ -8,6 +8,7 @@ dependencies {
 processResources {
     def v = project.version
     inputs.property "version", v
+    from(zipTree("art.zip")) { into "assets/mqsqnskies/textures/gui" }
     filesMatching("fabric.mod.json") { expand "version": v }
 }
 tasks.withType(JavaCompile).configureEach { options.release = 21 }

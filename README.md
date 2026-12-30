@@ -30,3 +30,7 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 - Menu animations and six UI sounds with their own toggles and volume
 - Payment sound only: on/off, sound, minimum (K/M/B), volume, test
 - Not included: blur slider, custom sound files
+
+## 0.7.0
+- Image-based theme art, layered animated logo, sprite particles, icons, low swoosh sounds
+- Blur slider not included
