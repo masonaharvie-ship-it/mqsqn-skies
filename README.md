@@ -1,4 +1,4 @@
-# MQSQN'S SKIES 0.3.0
+# MQSQN'S SKIES 0.4.0
 
 Minecraft 1.21.11, Fabric Loader, Fabric API, Java 21. Open the menu with Right Shift.
 
@@ -7,9 +7,12 @@ Put these files (including the hidden .github folder) at the root of a new GitHu
 Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradlew build` with JDK 21.
 
 ## In this build
-- 63 procedural shader skies plus vanilla, favorites, random, per-sky sliders
+- 98 procedural shader skies plus vanilla, favorites, random, per-sky sliders
 - 40 particle effects, several at once, master and per-effect controls
 - 15 menu accent themes, saved settings, separate tabs
+
+- 0.4.0: 35 new skies (the older versions of 17 names are kept as "Classic"), horizon cutoff and
+  hemisphere edges fixed. Shaders were checked outside Minecraft; still to be checked in game.
 
 ## Not in yet
 - The rest of the 130+ sky target and many of the original 80 names

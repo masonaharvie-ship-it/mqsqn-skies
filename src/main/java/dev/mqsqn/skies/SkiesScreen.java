@@ -69,7 +69,42 @@ public class SkiesScreen extends Screen {
         "Castle towers and rising lanterns.",
         "Ice halos and pillars of polar light.",
         "Heavy pink cloud pouches lit by lightning.",
-        "Open sea, sun glitter and gliding gulls."};
+        "Open sea, sun glitter and gliding gulls.",
+        "Soft curtains of violet light pouring down.",
+        "Thick rainbow ribbons crossing overhead.",
+        "Banded arches spitting sparks.",
+        "Tall green spikes of polar light.",
+        "Rings of plasma rushing toward you.",
+        "Broad pearly waves of molten metal.",
+        "A fan of red beams from a hot point.",
+        "A giant double loop with racing light.",
+        "Rainbow streams pouring into a swirl.",
+        "Thin needles of blue and violet rain.",
+        "A tight violet whirlpool of stars.",
+        "A pulsing star of needle rays.",
+        "A black sphere swallowing violet matter.",
+        "Two great spirals joined by a bridge.",
+        "A blue giant with wide shining rings.",
+        "A cloudy river of pastel colour.",
+        "Torn crimson clouds with bright embers.",
+        "Wispy emerald filaments of gas.",
+        "A white star throwing blue shock waves.",
+        "A bright dawn line with rising light.",
+        "Fine strands carrying fast pulses.",
+        "Teal and magenta curtains melting together.",
+        "A storm swell with glowing crests.",
+        "Nested rings turning without end.",
+        "Shards of every colour flying apart.",
+        "Colour bands twisting down a funnel.",
+        "A violet downpour over glowing mist.",
+        "Magenta lightning beating like a heart.",
+        "A tilted galaxy inside electric cloud.",
+        "Layered violet storm and lightning.",
+        "Pink and blue clouds arcing everywhere.",
+        "An erupting sun with curling tongues.",
+        "A broken sky with light in the cracks.",
+        "Soft folded sheets of pink and blue.",
+        "Interlocking hoops slowly rotating."};
 
     private record Hit(float x, float y, float w, float h, Runnable run) {}
     private record Slider(float x, float y, float w, float min, float max, Consumer<Float> set) {}
@@ -186,7 +221,7 @@ public class SkiesScreen extends Screen {
             button(g, 172, 290, 200, 28, "Reset all settings", false, () -> { Config.get = new Config(); selectedSky = Config.get.sky; });
         } else {
             Ui.logo(g, "MQSQN'S SKIES", 486, 90, 0xFFFFFFFF, accent());
-            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.3.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.4.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
             for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFE8E0F8);
         }
         g.pose().popMatrix();
@@ -221,7 +256,7 @@ public class SkiesScreen extends Screen {
 
     private void skyList(GuiGraphics g) {
         Config c = Config.get;
-        String[] cats = {"All", "Normal", "Neon", "Galaxy", "Special"};
+        String[] cats = {"All", "Normal", "Neon", "Galaxy", "Special", "Abstract"};
         header(g, "Search " + Catalog.SKIES.length + " skies...", cats);
         List<Catalog.Sky> list = new ArrayList<>();
         for (Catalog.Sky s : Catalog.SKIES)
