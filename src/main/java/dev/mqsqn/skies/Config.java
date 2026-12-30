@@ -16,7 +16,7 @@ public final class Config {
     public static final class PartOpts { public float intensity = 1, size = 1, speed = 1, opacity = 1; public boolean rainbow; }
 
     public int sky = 7, theme = 0;
-    public float master = .5f;
+    public float master = .5f, menuScale = 1, menuOpacity = .3f;
     public boolean skies = true, particles = true, backdrop = true;
     public Map<Integer, SkyOpts> skyOpts = new HashMap<>();
     public Map<String, PartOpts> active = new LinkedHashMap<>();

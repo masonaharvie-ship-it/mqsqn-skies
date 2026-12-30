@@ -27,7 +27,49 @@ public class SkiesScreen extends Screen {
         "Fine strands carrying pulses of light.", "Jagged currents that crackle and flicker.", "A striped retro sun over a neon ridge.",
         "Stars stretched into streaks at warp speed.", "A turning spiral galaxy overhead.", "A black hole with a burning disk.",
         "Clouds of pink and teal star gas.", "Meteors racing across the night.", "Falling green code on every side.",
-        "Rippling light seen from below the sea."};
+        "Rippling light seen from below the sea.",
+        "Sheets of neon light pouring down the sky.",
+        "Scaled rainbow serpents slithering overhead.",
+        "A crackling arch of seven electric bands.",
+        "Stepped neon bars hanging from the heavens.",
+        "Fly down a swirling tunnel of plasma.",
+        "A molten mirror that ripples and folds.",
+        "Straight beams sweeping in every direction.",
+        "A giant infinity loop with racing light.",
+        "Red, green and blue trails chasing each other.",
+        "Coloured rain streaking through the night.",
+        "A skyline of lit towers under a magenta haze.",
+        "Bolts climbing up from the edge of the world.",
+        "A churning field of every colour.",
+        "Violet ripples crossing and interfering.",
+        "Forked strikes in vivid neon.",
+        "Two spiral galaxies tearing into each other.",
+        "A huge ringed planet close by.",
+        "An arc of glittering coloured stardust.",
+        "Towering dark pillars of gas with burning edges.",
+        "A glowing bubble blown by a dying star.",
+        "Shock rings bursting from a blue star.",
+        "A violet shell shattering into fragments.",
+        "Layers of sharp stars slowly turning.",
+        "A turning mandala of light.",
+        "A blue planet rising at the horizon.",
+        "Stars rushing past in an endless zoom.",
+        "Bursts of starfire across the night.",
+        "Golden rays above a sea of clouds.",
+        "A blood dark vortex around a pale eye.",
+        "A single pillar of light with floating motes.",
+        "A spiral aurora turning overhead.",
+        "A sky built of glinting crystal facets.",
+        "A crescent moon and wandering wisps.",
+        "A double rainbow on a bright day.",
+        "Grassy islands drifting in the air.",
+        "A dragon of fire coiling through space.",
+        "A vast sun behind layered evening cloud.",
+        "Mist curling up toward the zenith.",
+        "Castle towers and rising lanterns.",
+        "Ice halos and pillars of polar light.",
+        "Heavy pink cloud pouches lit by lightning.",
+        "Open sea, sun glitter and gliding gulls."};
 
     private record Hit(float x, float y, float w, float h, Runnable run) {}
     private record Slider(float x, float y, float w, float min, float max, Consumer<Float> set) {}
@@ -55,7 +97,7 @@ public class SkiesScreen extends Screen {
         return 0xFF000000 | ACCENTS[Math.floorMod(Config.get.theme, ACCENTS.length)];
     }
     private static int alpha(int color, float a) { return (color & 0xFFFFFF) | Math.round(a * 255) << 24; }
-    private int panelColor() { return Config.get.theme == 14 ? 0xF2000000 : 0xE60D0518; }
+    private int panelColor() { return alpha(Config.get.theme == 14 ? 0 : 0x0D0518, Math.max(0, Math.min(1, Config.get.menuOpacity))); }
 
     private void panel(GuiGraphics g, float x, float y, float w, float h) {
         Ui.glow(g, x, y, w, h, 10, alpha(accent(), .7f));
@@ -80,7 +122,7 @@ public class SkiesScreen extends Screen {
     }
 
     private float slider(GuiGraphics g, float x, float y, float w, String label, float value, float min, float max, Consumer<Float> set) {
-        String shown = max == 1 ? Math.round(value * 100) + "%" : String.format("%.1fx", value);
+        String shown = max == 1 || label.equals("Menu Scale") ? Math.round(value * 100) + "%" : String.format("%.1fx", value);
         Ui.text(g, label, x, y, 0xFFE8E0F8);
         Ui.text(g, shown, x + w - Ui.width(shown), y, 0xFFFFFFFF);
         float fill = (value - min) / (max - min) * w, ty = y + 13;
@@ -93,7 +135,7 @@ public class SkiesScreen extends Screen {
     }
 
     private void icon(GuiGraphics g, int which, float x, float y) {
-        int w = 0xFFFFFFFF, hole = panelColor() | 0xFF000000;
+        int w = 0xFFFFFFFF, hole = 0xFF1A0A30;
         switch (which) {
             case 0 -> { Ui.fill(g, x, y + 6, 18, 8, 4, w); Ui.fill(g, x + 3, y + 2, 9, 9, 5, w); Ui.fill(g, x + 9, y + 4, 7, 7, 4, w); }
             case 1 -> { Ui.particle(g, x + 7, y + 9, 9, 1, w); Ui.particle(g, x + 15, y + 3, 5, 1, w); Ui.particle(g, x + 15, y + 14, 4, 1, w); }
@@ -107,12 +149,12 @@ public class SkiesScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         hits.clear(); sliders.clear();
-        scale = Math.min(width / VW, height / VH);
+        // 130% exactly fits the window, so no setting can cut the menu off. Held still while a slider is dragged.
+        if (dragging == null) scale = Math.min(width / VW, height / VH) * Math.max(.5f, Math.min(1.3f, Config.get.menuScale)) / 1.3f;
         ox = (width - VW * scale) / 2; oy = (height - VH * scale) / 2;
         mx = (mouseX - ox) / scale; my = (mouseY - oy) / scale;
         Ui.pixelScale = scale * (float) minecraft.getWindow().getGuiScale();
         Config c = Config.get;
-        if (c.backdrop) Ui.sky(g, -12, -12, width + 24, height + 24, 7, thumb, .8f);
         g.pose().pushMatrix();
         g.pose().translate(ox, oy);
         g.pose().scale(scale, scale);
@@ -122,16 +164,12 @@ public class SkiesScreen extends Screen {
         Ui.logo(g, "SKIES", 86, 77, accent(), accent());
         for (int i = 0; i < TABS.length; i++) {
             final int t = i;
-            float y = 131 + i * 33.5f;
+            float y = 138 + i * 60;
             if (tab == i) frame(g, "tab" + i, 29, y, 116, 29, true);
             icon(g, i, 39, y + 7);
             Ui.text(g, TABS[i], 72, y + 10, 0xFFFFFFFF);
             hits.add(new Hit(29, y, 116, 29, () -> { tab = t; scroll = 0; category = 0; query = ""; }));
         }
-        if (c.backdrop) Ui.sky(g, 28, 304, 117, 100, 7, thumb, .9f);
-        Ui.centered(g, "BEAUTIFUL SKIES.", 86, 412, accent());
-        Ui.centered(g, "INFINITE POSSIBILITIES.", 86, 424, accent());
-
         boolean lists = tab < 2;
         panel(g, 153, 15, lists ? 470 : 666, 442);
         if (tab == 0) { skyList(g); skyPreview(g); }
@@ -141,11 +179,14 @@ public class SkiesScreen extends Screen {
             Ui.text(g, "Settings", 172, 30, 0xFFFFFFFF);
             button(g, 172, 52, 200, 28, "Sky effects: " + (c.skies ? "ON" : "OFF"), c.skies, () -> c.skies = !c.skies);
             button(g, 172, 88, 200, 28, "Particles: " + (c.particles ? "ON" : "OFF"), c.particles, () -> c.particles = !c.particles);
-            button(g, 172, 124, 200, 28, "Scenic menu background: " + (c.backdrop ? "ON" : "OFF"), c.backdrop, () -> c.backdrop = !c.backdrop);
-            button(g, 172, 176, 200, 28, "Reset all settings", false, () -> { Config.get = new Config(); selectedSky = Config.get.sky; });
+            Ui.text(g, "Appearance", 172, 136, accent());
+            float y = slider(g, 172, 156, 300, "Menu Scale", c.menuScale, .5f, 1.3f, v -> c.menuScale = Math.round(v * 10) / 10f);
+            button(g, 172, y + 2, 140, 24, "Reset Scale", false, () -> c.menuScale = 1);
+            slider(g, 172, y + 40, 300, "Menu Background Opacity", c.menuOpacity, 0, 1, v -> c.menuOpacity = v);
+            button(g, 172, 290, 200, 28, "Reset all settings", false, () -> { Config.get = new Config(); selectedSky = Config.get.sky; });
         } else {
             Ui.logo(g, "MQSQN'S SKIES", 486, 90, 0xFFFFFFFF, accent());
-            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.2.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.3.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
             for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFE8E0F8);
         }
         g.pose().popMatrix();
@@ -255,7 +296,7 @@ public class SkiesScreen extends Screen {
             Catalog.Particle p = Catalog.PARTICLES[id];
             float x = 159 + (i % cols) * 113, y = 89 + (i / cols - scroll) * 67;
             frame(g, "part" + id, x, y, 108, 63, selectedParticle == id);
-            Ui.fill(g, x + 2, y + 2, 104, 46, 6, 0xFF090314);
+            Ui.fill(g, x + 2, y + 2, 104, 46, 6, alpha(0x090314, c.menuOpacity));
             swarm(g, id, x + 2, y + 2, 104, 46, 9, 1, 1, 1, c.active.containsKey(p.name()) && c.active.get(p.name()).rainbow);
             Ui.centered(g, p.name(), x + 54, y + 51, 0xFFFFFFFF);
             if (c.active.containsKey(p.name())) { Ui.fill(g, x + 93, y + 4, 11, 11, 6, 0xFFFFFFFF); Ui.fill(g, x + 96, y + 7, 5, 5, 3, accent()); }
@@ -296,7 +337,7 @@ public class SkiesScreen extends Screen {
         Config.PartOpts set = c.active.get(p.name());
         panel(g, 625, 15, 194, 442);
         Ui.glow(g, 631, 21, 182, 137, 10, accent());
-        Ui.fill(g, 631, 21, 182, 137, 10, 0xFF090314);
+        Ui.fill(g, 631, 21, 182, 137, 10, alpha(0x090314, c.menuOpacity));
         Ui.outline(g, 631, 21, 182, 137, 10, accent());
         int count = set == null ? 24 : Math.round(48 * c.master * set.intensity);
         swarm(g, selectedParticle, 633, 23, 178, 133, count, set == null ? 1 : set.size, set == null ? 1 : set.speed,

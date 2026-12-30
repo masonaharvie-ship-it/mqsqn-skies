@@ -89,7 +89,7 @@ final class Ui {
     private static Font font() { return Minecraft.getInstance().font; }
     private static Component ui(String s) { return Component.literal(s).withStyle(TEXT); }
     static int width(String s) { return font().width(ui(s)); }
-    static void text(GuiGraphics g, String s, float x, float y, int color) { g.drawString(font(), ui(s), (int) x, (int) y, color, false); }
+    static void text(GuiGraphics g, String s, float x, float y, int color) { g.drawString(font(), ui(s), (int) x, (int) y, color, true); }
     static void centered(GuiGraphics g, String s, float cx, float y, int color) { text(g, s, cx - width(s) / 2f, y, color); }
 
     static void logo(GuiGraphics g, String s, float cx, float y, int color, int glow) {
