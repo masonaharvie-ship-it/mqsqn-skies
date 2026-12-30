@@ -22,6 +22,11 @@ public final class Config {
     public Map<String, PartOpts> active = new LinkedHashMap<>();
     public Set<Integer> favorites = new HashSet<>();
 
+    public boolean payments = true, popup = true, popupTop;
+    public String sound = "cash_register", bigSound = "jackpot";
+    public float volume = .8f, pitch = 1, popupSeconds = 5, popupScale = 1, popupOpacity = 1, popupParticles = 1;
+    public double soundMin = 1, popupMin = 1e6, enhancedAt = 1e6, epicAt = 1e8, legendaryAt = 1e9;
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mqsqnskies.json");
     public static Config get = load();
@@ -32,7 +37,11 @@ public final class Config {
         try {
             if (Files.exists(FILE)) {
                 Config c = GSON.fromJson(Files.readString(FILE), Config.class);
-                if (c != null) return c;
+                if (c != null) {
+                    if (c.sky == 56) c.sky = 7; // removed sky
+                    c.favorites.remove(56);
+                    return c;
+                }
             }
         } catch (Exception e) { System.err.println("[mqsqnskies] bad config: " + e); }
         return new Config();

@@ -49,7 +49,7 @@ public final class Catalog {
         s(53,"Crystal Dimension","Special",0xFF0E7896,false),
         s(54,"Enchanted Night","Special",0xFF0E7896,false),
         s(55,"Rainbow Paradise","Special",0xFF0E7896,false),
-        s(56,"Floating Islands","Special",0xFF0E7896,false),
+        null, // 56 removed; slot kept so other ids do not shift
         s(57,"Dragon Galaxy","Special",0xFF0E7896,false),
         s(58,"Eternal Sunset","Special",0xFF0E7896,false),
         s(59,"Mystic Clouds","Special",0xFF0E7896,false),

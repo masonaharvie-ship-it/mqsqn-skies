@@ -260,17 +260,6 @@ vec3 extra(int id, vec3 d, float t) {
             c = mix(c, hue(0.8 - x * 0.8), step(0.0, x) * step(x, 1.0) * front * (0.75 - float(i) * 0.4));
         }
         c = mix(c, vec3(1.0), smoothstep(0.5, 0.7, fbm(vec3(q * 2.5 + t * 0.04, 0.0))) * 0.9);
-    } else if (id == 56) { // floating islands
-        c = mix(vec3(0.95, 0.75, 0.7), vec3(0.3, 0.5, 0.85), up);
-        for (int i = 0; i < 9; i++) { float f = float(i), ang = f * 2.399 + t * 0.008;
-            vec2 m = vec2(sin(A - ang), y - 0.17 - 0.3 * fract(f * 0.37) - 0.012 * sin(t + f));
-            float w = 0.09 + 0.06 * fract(f * 0.71);
-            if (cos(A - ang) > 0.0 && abs(m.x) < w) {
-                float under = -(w - abs(m.x)) * (0.9 + 0.5 * noise(vec3(m.x * 60.0, f, 0.0)));
-                if (m.y < 0.0 && m.y > under) c = vec3(0.28, 0.17, 0.14) * (0.7 + noise(d * 60.0));
-                if (m.y >= 0.0 && m.y < 0.018 + 0.03 * step(0.7, hash(vec3(floor(m.x * 80.0), f, 0.0)))) c = vec3(0.2, 0.55, 0.22);
-            }
-        }
     } else if (id == 57) { // dragon galaxy
         float x = p.x, path = 0.2 * sin(x * 5.5 - t * 0.7), w = 0.02 + 0.07 * smoothstep(-0.8, 0.5, x);
         v = abs(p.y - path) + (fbm(d * 14.0) - 0.5) * 0.08;

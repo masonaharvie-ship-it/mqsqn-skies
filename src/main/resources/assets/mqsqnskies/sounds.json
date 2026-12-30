@@ -1,0 +1,82 @@
+{
+ "cash_register": {
+  "sounds": [
+   "mqsqnskies:cash_register"
+  ]
+ },
+ "coin_drop": {
+  "sounds": [
+   "mqsqnskies:coin_drop"
+  ]
+ },
+ "xp": {
+  "sounds": [
+   "mqsqnskies:xp"
+  ]
+ },
+ "level_up": {
+  "sounds": [
+   "mqsqnskies:level_up"
+  ]
+ },
+ "digital_chime": {
+  "sounds": [
+   "mqsqnskies:digital_chime"
+  ]
+ },
+ "magical_bell": {
+  "sounds": [
+   "mqsqnskies:magical_bell"
+  ]
+ },
+ "piano": {
+  "sounds": [
+   "mqsqnskies:piano"
+  ]
+ },
+ "anime": {
+  "sounds": [
+   "mqsqnskies:anime"
+  ]
+ },
+ "retro_arcade": {
+  "sounds": [
+   "mqsqnskies:retro_arcade"
+  ]
+ },
+ "jackpot": {
+  "sounds": [
+   "mqsqnskies:jackpot"
+  ]
+ },
+ "diamond": {
+  "sounds": [
+   "mqsqnskies:diamond"
+  ]
+ },
+ "glass_ping": {
+  "sounds": [
+   "mqsqnskies:glass_ping"
+  ]
+ },
+ "deep_bass": {
+  "sounds": [
+   "mqsqnskies:deep_bass"
+  ]
+ },
+ "soft_pop": {
+  "sounds": [
+   "mqsqnskies:soft_pop"
+  ]
+ },
+ "epic": {
+  "sounds": [
+   "mqsqnskies:epic"
+  ]
+ },
+ "legendary": {
+  "sounds": [
+   "mqsqnskies:legendary"
+  ]
+ }
+}

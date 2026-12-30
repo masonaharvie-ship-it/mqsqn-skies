@@ -7,7 +7,7 @@ Put these files (including the hidden .github folder) at the root of a new GitHu
 Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradlew build` with JDK 21.
 
 ## In this build
-- 98 procedural shader skies plus vanilla, favorites, random, per-sky sliders
+- 97 procedural shader skies plus vanilla, favorites, random, per-sky sliders
 - 40 particle effects, several at once, master and per-effect controls
 - 15 menu accent themes, saved settings, separate tabs
 
@@ -24,3 +24,10 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 ## Notes
 - No sky in the Nether. Shader packs (Iris) may override or hide the effects.
 - Several particle effects share a shape or motion and differ in the combination.
+
+## 0.5.0: Payment alerts (not yet built or tested in game)
+- "Payments" tab: thresholds (K/M/B), tiers, sounds, popup options, test buttons
+- Matches only server lines of the exact form `name paid you $amount`
+- Custom sounds: .ogg files in config/mqsqnskies-sounds
+- Skin faces come from Mojang's API, with a letter fallback
+- Not included yet: popup blur, animation style choice, menu redesign, 30 themes, menu sounds

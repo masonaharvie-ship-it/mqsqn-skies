@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 public class SkiesScreen extends Screen {
     // Layout is the 1672x941 reference at half size, scaled to fit any window.
     private static final float VW = 836, VH = 470;
-    private static final String[] TABS = {"Skies", "Particles", "Themes", "Settings", "About"};
+    private static final String[] TABS = {"Skies", "Particles", "Themes", "Settings", "About", "Payments"};
     private static final String[] THEMES = {"Purple","Blue","Cyan","Pink","Red","Green","Emerald","Gold","Orange","White","Dark Grey","Midnight","Rainbow","Cyberpunk","AMOLED Black"};
     private static final int[] ACCENTS = {0x9B30FF,0x2F6BFF,0x20C8E8,0xFF3FA4,0xE83344,0x44C83C,0x12A877,0xE8B72A,0xFF7A1F,0xB8B8CC,0x7A7A86,0x4A52B8,0,0xD8C41E,0x8A2BE2};
     private static final String[] SKY_TEXT = {
@@ -62,7 +62,7 @@ public class SkiesScreen extends Screen {
         "A sky built of glinting crystal facets.",
         "A crescent moon and wandering wisps.",
         "A double rainbow on a bright day.",
-        "Grassy islands drifting in the air.",
+        "",
         "A dragon of fire coiling through space.",
         "A vast sun behind layered evening cloud.",
         "Mist curling up toward the zenith.",
@@ -157,7 +157,7 @@ public class SkiesScreen extends Screen {
     }
 
     private float slider(GuiGraphics g, float x, float y, float w, String label, float value, float min, float max, Consumer<Float> set) {
-        String shown = max == 1 || label.equals("Menu Scale") ? Math.round(value * 100) + "%" : String.format("%.1fx", value);
+        String shown = label.endsWith("(s)") ? String.format("%.0f s", value) : max == 1 || label.equals("Menu Scale") ? Math.round(value * 100) + "%" : String.format("%.1fx", value);
         Ui.text(g, label, x, y, 0xFFE8E0F8);
         Ui.text(g, shown, x + w - Ui.width(shown), y, 0xFFFFFFFF);
         float fill = (value - min) / (max - min) * w, ty = y + 13;
@@ -177,6 +177,7 @@ public class SkiesScreen extends Screen {
             case 2 -> { Ui.fill(g, x + 1, y, 16, 16, 8, w); for (float[] d : new float[][] {{4,4},{9,2.5f},{12.5f,6},{4,9}}) Ui.fill(g, x + d[0], y + d[1], 3, 3, 2, hole); }
             case 3 -> { for (int i = 0; i < 8; i++) Ui.fill(g, x + 7 + (float) Math.cos(i * .785) * 7, y + 6 + (float) Math.sin(i * .785) * 7, 4, 4, 1, w);
                         Ui.fill(g, x + 3, y + 2, 12, 12, 6, w); Ui.fill(g, x + 6.5f, y + 5.5f, 5, 5, 3, hole); }
+            case 5 -> Ui.centered(g, "$", x + 9, y + 5, w);
             default -> { Ui.fill(g, x + 1, y, 16, 16, 8, w); Ui.fill(g, x + 8, y + 3, 2.5f, 2.5f, 1, hole); Ui.fill(g, x + 8, y + 7, 2.5f, 6, 1, hole); }
         }
     }
@@ -199,11 +200,11 @@ public class SkiesScreen extends Screen {
         Ui.logo(g, "SKIES", 86, 77, accent(), accent());
         for (int i = 0; i < TABS.length; i++) {
             final int t = i;
-            float y = 138 + i * 60;
+            float y = 128 + i * 52;
             if (tab == i) frame(g, "tab" + i, 29, y, 116, 29, true);
             icon(g, i, 39, y + 7);
             Ui.text(g, TABS[i], 72, y + 10, 0xFFFFFFFF);
-            hits.add(new Hit(29, y, 116, 29, () -> { tab = t; scroll = 0; category = 0; query = ""; }));
+            hits.add(new Hit(29, y, 116, 29, () -> { editing = -1; tab = t; scroll = 0; category = 0; query = ""; }));
         }
         boolean lists = tab < 2;
         panel(g, 153, 15, lists ? 470 : 666, 442);
@@ -219,12 +220,14 @@ public class SkiesScreen extends Screen {
             button(g, 172, y + 2, 140, 24, "Reset Scale", false, () -> c.menuScale = 1);
             slider(g, 172, y + 40, 300, "Menu Background Opacity", c.menuOpacity, 0, 1, v -> c.menuOpacity = v);
             button(g, 172, 290, 200, 28, "Reset all settings", false, () -> { Config.get = new Config(); selectedSky = Config.get.sky; });
-        } else {
+        } else if (tab == 5) payments(g);
+        else {
             Ui.logo(g, "MQSQN'S SKIES", 486, 90, 0xFFFFFFFF, accent());
-            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.4.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.5.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
             for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFE8E0F8);
         }
         g.pose().popMatrix();
+        Alerts.draw(g, width, height);
     }
 
     private void header(GuiGraphics g, String hint, String[] cats) {
@@ -257,10 +260,10 @@ public class SkiesScreen extends Screen {
     private void skyList(GuiGraphics g) {
         Config c = Config.get;
         String[] cats = {"All", "Normal", "Neon", "Galaxy", "Special", "Abstract"};
-        header(g, "Search " + Catalog.SKIES.length + " skies...", cats);
+        header(g, "Search " + (Catalog.SKIES.length - 1) + " skies...", cats);
         List<Catalog.Sky> list = new ArrayList<>();
         for (Catalog.Sky s : Catalog.SKIES)
-            if (matches(s.name()) && (category == 0 || category == cats.length && c.favorites.contains(s.id())
+            if (s != null && matches(s.name()) && (category == 0 || category == cats.length && c.favorites.contains(s.id())
                     || category < cats.length && s.category().equals(cats[category]))) list.add(s);
         int cols = 5, rows = 5;
         scrollbar(g, rows, (list.size() + cols - 1) / cols);
@@ -276,7 +279,9 @@ public class SkiesScreen extends Screen {
         }
         button(g, 159, 427, 150, 24, c.favorites.contains(selectedSky) ? "Remove Favorite" : "Add to Favorites", false,
             () -> { if (!c.favorites.remove(selectedSky)) c.favorites.add(selectedSky); });
-        button(g, 316, 427, 140, 24, "Random Sky", false, () -> selectedSky = 1 + new Random().nextInt(Catalog.SKIES.length - 1));
+        button(g, 316, 427, 140, 24, "Random Sky", false, () -> {
+                do selectedSky = 1 + new Random().nextInt(Catalog.SKIES.length - 1); while (Catalog.SKIES[selectedSky] == null);
+            });
         button(g, 463, 427, 140, 24, "Reset Settings", false, () -> c.skyOpts.remove(selectedSky));
     }
 
@@ -411,6 +416,73 @@ public class SkiesScreen extends Screen {
         }
     }
 
+    private static final String[] LIMITS = {"Sound from", "Popup from", "Enhanced from", "Epic from", "Legendary from"};
+    private int editing = -1;
+    private String typed = "";
+
+    private double limit(int i) {
+        Config c = Config.get;
+        return new double[] {c.soundMin, c.popupMin, c.enhancedAt, c.epicAt, c.legendaryAt}[i];
+    }
+    private void commit() {
+        double v = Payment.amount(typed);
+        Config c = Config.get;
+        if (v >= 0) switch (editing) {
+            case 0 -> c.soundMin = v;
+            case 1 -> c.popupMin = v;
+            case 2 -> c.enhancedAt = v;
+            case 3 -> c.epicAt = v;
+            default -> c.legendaryAt = v;
+        }
+        editing = -1;
+    }
+
+    private float soundPicker(GuiGraphics g, float x, float y, String label, String value, Consumer<String> set) {
+        Ui.text(g, label, x, y, 0xFFE8E0F8);
+        String name = value.replace('_', ' ');
+        if (name.length() > 20) name = name.substring(0, 20);
+        button(g, x, y + 12, 24, 22, "<", false, () -> set.accept(Sounds.next(value, -1)));
+        button(g, x + 28, y + 12, 146, 22, name, false, () -> Sounds.play(value, Config.get.volume, Config.get.pitch));
+        button(g, x + 178, y + 12, 24, 22, ">", false, () -> set.accept(Sounds.next(value, 1)));
+        return y + 42;
+    }
+
+    private void payments(GuiGraphics g) {
+        Config c = Config.get;
+        Ui.text(g, "Detection and sounds", 172, 30, accent());
+        button(g, 172, 46, 202, 24, "Payment alerts: " + (c.payments ? "ON" : "OFF"), c.payments, () -> c.payments = !c.payments);
+        float y = soundPicker(g, 172, 80, "Normal sound (click to hear)", c.sound, v -> c.sound = v);
+        y = soundPicker(g, 172, y, "Big payment sound", c.bigSound, v -> c.bigSound = v);
+        y = slider(g, 172, y, 202, "Volume", c.volume, 0, 1, v -> c.volume = v);
+        y = slider(g, 172, y, 202, "Pitch", c.pitch, .5f, 2, v -> c.pitch = v);
+        button(g, 172, y + 6, 202, 22, "Reload custom sounds", false, Sounds::refresh);
+        Ui.text(g, "Put .ogg files in", 172, y + 36, 0xFFA08CC0);
+        Ui.text(g, "config/mqsqnskies-sounds", 172, y + 47, 0xFFA08CC0);
+
+        Ui.text(g, "Amounts (click, type, Enter)", 392, 30, accent());
+        for (int i = 0; i < LIMITS.length; i++) {
+            final int k = i;
+            String value = editing == i ? typed + "|" : Payment.format(limit(i));
+            button(g, 392, 46 + i * 30, 202, 24, LIMITS[i] + ": " + value, editing == i, () -> { editing = k; typed = ""; });
+        }
+        Ui.text(g, "Test (no real money)", 392, 206, accent());
+        String me = minecraft.getUser().getName();
+        double[] tests = {5e3, 5e6, 2.5e8, 2e9};
+        for (int i = 0; i < tests.length; i++) {
+            final double v = tests[i];
+            button(g, 392 + (i % 2) * 103, 222 + (i / 2) * 28, 99, 24, Payment.format(v), false,
+                () -> Alerts.handle(new Payment(me, v, Payment.format(v))));
+        }
+
+        Ui.text(g, "Popup", 612, 30, accent());
+        button(g, 612, 46, 190, 24, "Big popup: " + (c.popup ? "ON" : "OFF"), c.popup, () -> c.popup = !c.popup);
+        button(g, 612, 76, 190, 24, "Position: " + (c.popupTop ? "Top" : "Center"), false, () -> c.popupTop = !c.popupTop);
+        float p = slider(g, 612, 110, 190, "Duration (s)", c.popupSeconds, 2, 12, v -> c.popupSeconds = Math.round(v));
+        p = slider(g, 612, p, 190, "Scale", c.popupScale, .5f, 1.5f, v -> c.popupScale = v);
+        p = slider(g, 612, p, 190, "Popup opacity", c.popupOpacity, .2f, 1, v -> c.popupOpacity = v);
+        slider(g, 612, p, 190, "Particle intensity", c.popupParticles, 0, 2, v -> c.popupParticles = v);
+    }
+
     private void drag(Slider s, double x) {
         float f = (float) Math.max(0, Math.min(1, (x - s.x()) / s.w()));
         s.set().accept(s.min() + f * (s.max() - s.min()));
@@ -441,11 +513,22 @@ public class SkiesScreen extends Screen {
     }
     @Override
     public boolean charTyped(CharacterEvent e) {
+        if (editing >= 0) {
+            String ch = Character.toString(e.codepoint());
+            if (ch.matches("[0-9.,kKmMbB]") && typed.length() < 14) typed += ch;
+            return true;
+        }
         if (tab < 2 && query.length() < 30) { query += Character.toString(e.codepoint()); scroll = 0; return true; }
         return false;
     }
     @Override
     public boolean keyPressed(KeyEvent e) {
+        if (editing >= 0) {
+            if (e.key() == 257 || e.key() == 335) { commit(); return true; }
+            if (e.key() == 256) { editing = -1; return true; }
+            if (e.key() == 259 && !typed.isEmpty()) typed = typed.substring(0, typed.length() - 1);
+            return true;
+        }
         if (e.key() == 259 && !query.isEmpty()) { query = query.substring(0, query.length() - 1); return true; }
         return super.keyPressed(e);
     }
