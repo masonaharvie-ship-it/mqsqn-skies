@@ -17,7 +17,7 @@ public final class Config {
 
     public int sky = 7, theme = 0;
     public float master = .5f;
-    public boolean skies = true, particles = true;
+    public boolean skies = true, particles = true, backdrop = true;
     public Map<Integer, SkyOpts> skyOpts = new HashMap<>();
     public Map<String, PartOpts> active = new LinkedHashMap<>();
     public Set<Integer> favorites = new HashSet<>();

@@ -18,6 +18,7 @@ public class SkiesClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (open.consumeClick()) if (mc.screen == null) mc.setScreen(new SkiesScreen());
         });
+        Ui.init();
         WorldRenderEvents.BEFORE_ENTITIES.register(Renderer::render);
     }
 }

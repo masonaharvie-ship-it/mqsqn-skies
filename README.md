@@ -1,4 +1,4 @@
-# MQSQN'S SKIES 0.1.0 (first build, not yet compiled)
+# MQSQN'S SKIES 0.2.0 (not yet compiled)
 
 Minecraft 1.21.11, Fabric Loader, Fabric API, Java 21. Open the menu with Right Shift.
 
@@ -13,11 +13,10 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 
 ## Not in yet
 - 59 of the 80 sky presets
-- Live preview panel and picture thumbnails (the world behind the menu is the preview)
 - Saved combinations, custom theme editor, randomize particles
 - Sky color picker; particle brightness, glow, color, direction, spawn distance, lifetime
 - Quality/performance modes, preview quality
-- Rounded corners, custom font, animated menu transitions
+- Page transition animations, fullscreen button
 
 ## Notes
 - No sky in the Nether. Shader packs (Iris) may override or hide the effects.

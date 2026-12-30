@@ -3,6 +3,9 @@ in vec3 dir;
 in vec2 data;
 in vec4 opt; // r=brightness/2 g=glow b=count a=thickness
 out vec4 fragColor;
+#ifdef PREVIEW
+in vec2 quv;
+#endif
 #define TAU 6.2831853
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -68,7 +71,11 @@ void main() {
     vec3 night = mix(vec3(0.07, 0.02, 0.14), vec3(0.005, 0.0, 0.025), up);
     vec3 c = night;
 
-    if (id == 1) {
+    if (id == 0) {
+        c = mix(vec3(0.72, 0.84, 1.0), vec3(0.35, 0.55, 0.98), up);
+        vec2 cell = floor(d.xz / (up + 0.2) * 7.0);
+        c = mix(c, vec3(1.0), 0.85 * step(0.62, noise(vec3(cell * 0.35 + t * 0.05, 1.0))) * step(0.08, y));
+    } else if (id == 1) {
         vec3 sun = normalize(vec3(-1.0, 0.08, 0.0));
         c = mix(vec3(1.0, 0.45, 0.15), vec3(0.55, 0.15, 0.45), smoothstep(0.0, 0.3, y));
         c = mix(c, vec3(0.08, 0.07, 0.25), smoothstep(0.25, 0.8, y));
@@ -194,5 +201,19 @@ void main() {
         float shaft = pow(noise(vec3(d.x * 14.0, t * 0.25, d.z * 14.0)), 4.0);
         c = mix(vec3(0.0, 0.08, 0.14), vec3(0.03, 0.45, 0.6), up) + vec3(0.4, 0.9, 1.0) * (caustic * 0.55 * up + shaft * 0.6 * up);
     }
-    fragColor = vec4(c * opt.r * 2.0, opacity);
+    c *= opt.r * 2.0;
+#ifdef PREVIEW
+    // blocky treeline and water, then rounded corners
+    float cx = floor(quv.x * 46.0), h = hash(vec3(cx, 4.0, 1.0));
+    float edge = abs(quv.x - 0.5) * 2.0;
+    float tree = 0.80 - edge * edge * 0.2 * step(0.35, h) - floor(h * 4.0) * 0.018;
+    float py = floor(quv.y * 60.0) / 60.0;
+    if (py > tree && quv.y < 0.88) c = vec3(0.015, 0.005, 0.03);
+    if (quv.y >= 0.88) c = c * 0.35 + vec3(0.25, 0.08, 0.45) * pow(noise(vec3(quv.x * 30.0, quv.y * 140.0, t)), 4.0);
+    vec2 size = 1.0 / max(fwidth(quv), vec2(1e-5));
+    float rad = min(min(size.x, size.y) * 0.09, 22.0);
+    vec2 q = abs((quv - 0.5) * size) - size * 0.5 + rad;
+    opacity = clamp(0.5 - (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad), 0.0, 1.0);
+#endif
+    fragColor = vec4(c, opacity);
 }

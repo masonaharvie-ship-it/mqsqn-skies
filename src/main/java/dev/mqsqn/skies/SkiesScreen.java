@@ -1,217 +1,377 @@
 package dev.mqsqn.skies;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 public class SkiesScreen extends Screen {
+    // Layout is the 1672x941 reference at half size, scaled to fit any window.
+    private static final float VW = 836, VH = 470;
     private static final String[] TABS = {"Skies", "Particles", "Themes", "Settings", "About"};
     private static final String[] THEMES = {"Purple","Blue","Cyan","Pink","Red","Green","Emerald","Gold","Orange","White","Dark Grey","Midnight","Rainbow","Cyberpunk","AMOLED Black"};
-    private static final int[] ACCENTS = {0x9B30FF,0x2F6BFF,0x20C8E8,0xFF3FA4,0xE83344,0x44C83C,0x12A877,0xE8B72A,0xFF7A1F,0xD8D8E4,0x7A7A86,0x4A52B8,0,0xF5E236,0x8A2BE2};
+    private static final int[] ACCENTS = {0x9B30FF,0x2F6BFF,0x20C8E8,0xFF3FA4,0xE83344,0x44C83C,0x12A877,0xE8B72A,0xFF7A1F,0xB8B8CC,0x7A7A86,0x4A52B8,0,0xD8C41E,0x8A2BE2};
+    private static final String[] SKY_TEXT = {
+        "The normal Minecraft sky.", "A warm sun sinking through drifting cloud.", "A deep blue night full of twinkling stars.",
+        "Soft clouds rolling over a bright day.", "Dark clouds torn by forked lightning.", "Curtains of green and violet light.",
+        "A crimson moon over a dark red sky.", "Flowing neon waves dance across the sky.", "Glowing serpents winding overhead.",
+        "Molten ribbons of light that fold and merge.", "Plasma filaments spiralling upward.", "Bands of shifting RGB light.",
+        "Fine strands carrying pulses of light.", "Jagged currents that crackle and flicker.", "A striped retro sun over a neon ridge.",
+        "Stars stretched into streaks at warp speed.", "A turning spiral galaxy overhead.", "A black hole with a burning disk.",
+        "Clouds of pink and teal star gas.", "Meteors racing across the night.", "Falling green code on every side.",
+        "Rippling light seen from below the sea."};
 
-    private record Hit(int x, int y, int w, int h, Runnable run) {}
-    private record Slider(int x, int y, int w, float min, float max, Consumer<Float> set) {}
+    private record Hit(float x, float y, float w, float h, Runnable run) {}
+    private record Slider(float x, float y, float w, float min, float max, Consumer<Float> set) {}
     private final List<Hit> hits = new ArrayList<>();
     private final List<Slider> sliders = new ArrayList<>();
+    private final Map<String, Float> hover = new HashMap<>();
+    private final Config.SkyOpts thumb = new Config.SkyOpts();
     private Slider dragging;
-    private EditBox search;
     private static int tab = 0;
-    private int scroll, maxScroll, category;
-    private String editing;
+    private int scroll, maxScroll, category, selectedSky, selectedParticle;
+    private String query = "";
+    private float scale = 1, ox, oy, mx, my;
 
-    public SkiesScreen() { super(Component.literal("MQSQN'S SKIES")); }
+    public SkiesScreen() {
+        super(Component.literal("MQSQN'S SKIES"));
+        selectedSky = Math.floorMod(Config.get.sky, Catalog.SKIES.length);
+        thumb.thickness = .8f;
+    }
 
     @Override
-    protected void init() {
-        search = new EditBox(font, 96, 10, Math.max(80, width - 96 - 150 - 10), 16, Component.literal("Search"));
-        search.setHint(Component.literal("Search..."));
-        search.setResponder(s -> scroll = 0);
-        addRenderableWidget(search);
-    }
+    public void renderBackground(GuiGraphics g, int x, int y, float delta) {}
 
     private int accent() {
         if (Config.get.theme == 12) return java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 6000) / 6000f, .7f, 1f);
         return 0xFF000000 | ACCENTS[Math.floorMod(Config.get.theme, ACCENTS.length)];
     }
-    private int panel() { return Config.get.theme == 14 ? 0xE8000000 : 0xD0100818; }
+    private static int alpha(int color, float a) { return (color & 0xFFFFFF) | Math.round(a * 255) << 24; }
+    private int panelColor() { return Config.get.theme == 14 ? 0xF2000000 : 0xE60D0518; }
 
-    @Override
-    public void renderBackground(GuiGraphics g, int mx, int my, float delta) {} // keep the live sky visible
-
-    private void box(GuiGraphics g, int x, int y, int w, int h, int fill, int border) {
-        g.fill(x + 1, y, x + w - 1, y + h, fill);
-        g.fill(x, y + 1, x + 1, y + h - 1, fill);
-        g.fill(x + w - 1, y + 1, x + w, y + h - 1, fill);
-        g.fill(x + 1, y, x + w - 1, y + 1, border); g.fill(x + 1, y + h - 1, x + w - 1, y + h, border);
-        g.fill(x, y + 1, x + 1, y + h - 1, border); g.fill(x + w - 1, y + 1, x + w, y + h - 1, border);
+    private void panel(GuiGraphics g, float x, float y, float w, float h) {
+        Ui.glow(g, x, y, w, h, 10, alpha(accent(), .7f));
+        Ui.fill(g, x, y, w, h, 10, panelColor());
+        Ui.outline(g, x, y, w, h, 10, alpha(accent(), .85f));
     }
 
-    private void button(GuiGraphics g, int x, int y, int w, int h, String label, boolean on, int mx, int my, Runnable run) {
-        boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
-        int a = accent();
-        box(g, x, y, w, h, on ? (a & 0xFFFFFF) | 0x90000000 : hover ? (a & 0xFFFFFF) | 0x40000000 : panel(), on || hover ? a : (a & 0xFFFFFF) | 0x60000000);
-        g.drawString(font, font.plainSubstrByWidth(label, w - 6), x + 4, y + (h - 8) / 2, 0xFFFFFFFF);
+    private void frame(GuiGraphics g, String key, float x, float y, float w, float h, boolean on) {
+        boolean over = mx >= x && mx < x + w && my >= y && my < y + h;
+        float t = hover.getOrDefault(key, 0f);
+        t += ((over ? 1 : 0) - t) * .25f;
+        hover.put(key, t);
+        if (on || t > .02f) Ui.glow(g, x, y, w, h, 7, alpha(accent(), on ? 1 : t));
+        Ui.fill(g, x, y, w, h, 7, on ? alpha(accent(), .75f) : alpha(accent(), .08f + .25f * t));
+        Ui.outline(g, x, y, w, h, 7, alpha(accent(), on ? 1 : .45f + .5f * t));
+    }
+
+    private void button(GuiGraphics g, float x, float y, float w, float h, String label, boolean on, Runnable run) {
+        frame(g, tab + ":" + label + x + "," + y, x, y, w, h, on);
+        Ui.centered(g, label, x + w / 2, y + (h - 8) / 2, 0xFFFFFFFF);
         hits.add(new Hit(x, y, w, h, run));
     }
 
-    private int slider(GuiGraphics g, int x, int y, int w, String label, float value, float min, float max, Consumer<Float> set) {
-        g.drawString(font, label + "  " + String.format("%.2f", value), x, y, 0xFFFFFFFF);
-        int fill = Math.round((value - min) / (max - min) * w);
-        g.fill(x, y + 12, x + w, y + 15, 0xFF2A2036);
-        g.fill(x, y + 12, x + fill, y + 15, accent());
-        g.fill(x + fill - 2, y + 10, x + fill + 2, y + 17, 0xFFFFFFFF);
-        sliders.add(new Slider(x, y + 9, w, min, max, set));
-        return y + 22;
+    private float slider(GuiGraphics g, float x, float y, float w, String label, float value, float min, float max, Consumer<Float> set) {
+        String shown = max == 1 ? Math.round(value * 100) + "%" : String.format("%.1fx", value);
+        Ui.text(g, label, x, y, 0xFFE8E0F8);
+        Ui.text(g, shown, x + w - Ui.width(shown), y, 0xFFFFFFFF);
+        float fill = (value - min) / (max - min) * w, ty = y + 13;
+        Ui.fill(g, x, ty, w, 3, 2, 0xFF2C1C46);
+        if (fill > 1) Ui.fill(g, x, ty, fill, 3, 2, accent());
+        Ui.glow(g, x + fill - 4, ty - 2.5f, 8, 8, 4, accent());
+        Ui.fill(g, x + fill - 4, ty - 2.5f, 8, 8, 4, 0xFFFFFFFF);
+        sliders.add(new Slider(x, ty - 5, w, min, max, set));
+        return y + 24;
+    }
+
+    private void icon(GuiGraphics g, int which, float x, float y) {
+        int w = 0xFFFFFFFF, hole = panelColor() | 0xFF000000;
+        switch (which) {
+            case 0 -> { Ui.fill(g, x, y + 6, 18, 8, 4, w); Ui.fill(g, x + 3, y + 2, 9, 9, 5, w); Ui.fill(g, x + 9, y + 4, 7, 7, 4, w); }
+            case 1 -> { Ui.particle(g, x + 7, y + 9, 9, 1, w); Ui.particle(g, x + 15, y + 3, 5, 1, w); Ui.particle(g, x + 15, y + 14, 4, 1, w); }
+            case 2 -> { Ui.fill(g, x + 1, y, 16, 16, 8, w); for (float[] d : new float[][] {{4,4},{9,2.5f},{12.5f,6},{4,9}}) Ui.fill(g, x + d[0], y + d[1], 3, 3, 2, hole); }
+            case 3 -> { for (int i = 0; i < 8; i++) Ui.fill(g, x + 7 + (float) Math.cos(i * .785) * 7, y + 6 + (float) Math.sin(i * .785) * 7, 4, 4, 1, w);
+                        Ui.fill(g, x + 3, y + 2, 12, 12, 6, w); Ui.fill(g, x + 6.5f, y + 5.5f, 5, 5, 3, hole); }
+            default -> { Ui.fill(g, x + 1, y, 16, 16, 8, w); Ui.fill(g, x + 8, y + 3, 2.5f, 2.5f, 1, hole); Ui.fill(g, x + 8, y + 7, 2.5f, 6, 1, hole); }
+        }
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float delta) {
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         hits.clear(); sliders.clear();
+        scale = Math.min(width / VW, height / VH);
+        ox = (width - VW * scale) / 2; oy = (height - VH * scale) / 2;
+        mx = (mouseX - ox) / scale; my = (mouseY - oy) / scale;
+        Ui.pixelScale = scale * (float) minecraft.getWindow().getGuiScale();
         Config c = Config.get;
-        box(g, 4, 4, 86, height - 8, panel(), accent());
-        g.drawString(font, "MQSQN'S", 14, 12, accent());
-        g.drawString(font, "SKIES", 14, 23, 0xFFFFFFFF);
-        String[] icons = {"☁ ", "✦ ", "◐ ", "⚙ ", "ℹ "};
+        if (c.backdrop) Ui.sky(g, -12, -12, width + 24, height + 24, 7, thumb, .8f);
+        g.pose().pushMatrix();
+        g.pose().translate(ox, oy);
+        g.pose().scale(scale, scale);
+
+        panel(g, 22, 15, 129, 442);
+        Ui.logo(g, "MQSQN'S", 86, 52, 0xFFEFE4FF, accent());
+        Ui.logo(g, "SKIES", 86, 77, accent(), accent());
         for (int i = 0; i < TABS.length; i++) {
             final int t = i;
-            button(g, 9, 42 + i * 22, 76, 18, icons[i] + TABS[i], tab == i, mx, my, () -> { tab = t; scroll = 0; category = 0; search.setValue(""); });
+            float y = 131 + i * 33.5f;
+            if (tab == i) frame(g, "tab" + i, 29, y, 116, 29, true);
+            icon(g, i, 39, y + 7);
+            Ui.text(g, TABS[i], 72, y + 10, 0xFFFFFFFF);
+            hits.add(new Hit(29, y, 116, 29, () -> { tab = t; scroll = 0; category = 0; query = ""; }));
         }
-        search.visible = tab < 2;
-        int rightW = 150, gx = 96, gw = width - gx - rightW - 10;
-        box(g, gx - 2, 4, gw + 4, height - 8, panel(), accent());
-        if (tab == 0) skies(g, mx, my, gx, gw, rightW);
-        else if (tab == 1) particles(g, mx, my, gx, gw, rightW);
-        else if (tab == 2) {
-            for (int i = 0; i < THEMES.length; i++) {
-                final int t = i;
-                int x = gx + 4 + (i % 2) * 112, y = 12 + (i / 2) * 22;
-                button(g, x, y, 108, 19, "   " + THEMES[i], c.theme == i, mx, my, () -> c.theme = t);
-                g.fill(x + 4, y + 6, x + 11, y + 13, i == 12 ? accent() : 0xFF000000 | ACCENTS[i]);
-            }
-        } else if (tab == 3) {
-            button(g, gx + 6, 14, 150, 18, "Sky effects: " + (c.skies ? "ON" : "OFF"), c.skies, mx, my, () -> c.skies = !c.skies);
-            button(g, gx + 6, 38, 150, 18, "Particles: " + (c.particles ? "ON" : "OFF"), c.particles, mx, my, () -> c.particles = !c.particles);
-            button(g, gx + 6, 72, 150, 18, "Reset all settings", false, mx, my, () -> Config.get = new Config());
+        if (c.backdrop) Ui.sky(g, 28, 304, 117, 100, 7, thumb, .9f);
+        Ui.centered(g, "BEAUTIFUL SKIES.", 86, 412, accent());
+        Ui.centered(g, "INFINITE POSSIBILITIES.", 86, 424, accent());
+
+        boolean lists = tab < 2;
+        panel(g, 153, 15, lists ? 470 : 666, 442);
+        if (tab == 0) { skyList(g); skyPreview(g); }
+        else if (tab == 1) { particleList(g); particlePreview(g); }
+        else if (tab == 2) themes(g);
+        else if (tab == 3) {
+            Ui.text(g, "Settings", 172, 30, 0xFFFFFFFF);
+            button(g, 172, 52, 200, 28, "Sky effects: " + (c.skies ? "ON" : "OFF"), c.skies, () -> c.skies = !c.skies);
+            button(g, 172, 88, 200, 28, "Particles: " + (c.particles ? "ON" : "OFF"), c.particles, () -> c.particles = !c.particles);
+            button(g, 172, 124, 200, 28, "Scenic menu background: " + (c.backdrop ? "ON" : "OFF"), c.backdrop, () -> c.backdrop = !c.backdrop);
+            button(g, 172, 176, 200, 28, "Reset all settings", false, () -> { Config.get = new Config(); selectedSky = Config.get.sky; });
         } else {
-            String[] about = {"MQSQN'S SKIES 0.1.0", "Procedural skies and particles", "Minecraft 1.21.11, Fabric", "By MQSQN"};
-            for (int i = 0; i < about.length; i++) g.drawString(font, about[i], gx + 8, 14 + i * 14, i == 0 ? accent() : 0xFFFFFFFF);
+            Ui.logo(g, "MQSQN'S SKIES", 486, 90, 0xFFFFFFFF, accent());
+            String[] about = {"A premium procedural sky and particle experience for Minecraft.", "Version 0.2.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+            for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFE8E0F8);
         }
-        super.render(g, mx, my, delta);
+        g.pose().popMatrix();
     }
 
-    private int filters(GuiGraphics g, int mx, int my, int gx, int gw, String[] cats) {
-        int w = gw / cats.length;
+    private void header(GuiGraphics g, String hint, String[] cats) {
+        Ui.fill(g, 159, 21, 388, 26, 8, alpha(accent(), .08f));
+        Ui.outline(g, 159, 21, 388, 26, 8, alpha(accent(), .6f));
+        Ui.outline(g, 168, 28, 9, 9, 5, 0xFFFFFFFF);
+        Ui.fill(g, 175.5f, 35.5f, 3.5f, 3.5f, 1, 0xFFFFFFFF);
+        boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
+        Ui.text(g, query.isEmpty() ? hint : query + (caret ? "|" : ""), 189, 30, query.isEmpty() ? 0xFFA08CC0 : 0xFFFFFFFF);
+        button(g, 552, 21, 30, 26, "", category == cats.length, () -> { category = category == cats.length ? 0 : cats.length; scroll = 0; });
+        Ui.particle(g, 567, 34, 10, 4, 0xFFFFFFFF);
+        button(g, 587, 21, 30, 26, "X", false, this::onClose);
+        float w = 458f / cats.length;
         for (int i = 0; i < cats.length; i++) {
             final int k = i;
-            button(g, gx + i * w, 30, w - 2, 16, cats[i], category == i, mx, my, () -> { category = k; scroll = 0; });
+            button(g, 159 + i * w, 55, w - 5, 24, cats[i], category == i, () -> { category = k; scroll = 0; });
         }
-        return 50;
     }
-    private boolean matches(String name) { return name.toLowerCase().contains(search.getValue().toLowerCase()); }
+    private boolean matches(String name) { return name.toLowerCase().contains(query.toLowerCase()); }
 
-    private void skies(GuiGraphics g, int mx, int my, int gx, int gw, int rw) {
+    private void scrollbar(GuiGraphics g, int rows, int total) {
+        maxScroll = Math.max(0, total - rows);
+        scroll = Math.min(scroll, maxScroll);
+        if (maxScroll > 0) {
+            float h = 330f * rows / total;
+            Ui.fill(g, 614, 90 + (330 - h) * scroll / maxScroll, 4, h, 2, accent());
+        }
+    }
+
+    private void skyList(GuiGraphics g) {
         Config c = Config.get;
-        String[] cats = {"All", "Normal", "Neon", "Galaxy", "Special", "♥"};
-        int top = filters(g, mx, my, gx, gw, cats), cols = Math.max(1, gw / 76), cw = gw / cols;
+        String[] cats = {"All", "Normal", "Neon", "Galaxy", "Special"};
+        header(g, "Search " + Catalog.SKIES.length + " skies...", cats);
         List<Catalog.Sky> list = new ArrayList<>();
         for (Catalog.Sky s : Catalog.SKIES)
-            if (matches(s.name()) && (category == 0 || category == 5 && c.favorites.contains(s.id()) || s.category().equals(cats[category]))) list.add(s);
-        int rows = (height - top - 8) / 40;
-        maxScroll = Math.max(0, (list.size() + cols - 1) / cols - rows);
-        scroll = Math.min(scroll, maxScroll);
+            if (matches(s.name()) && (category == 0 || category == cats.length && c.favorites.contains(s.id())
+                    || category < cats.length && s.category().equals(cats[category]))) list.add(s);
+        int cols = 5, rows = 5;
+        scrollbar(g, rows, (list.size() + cols - 1) / cols);
         for (int i = scroll * cols; i < Math.min(list.size(), (scroll + rows) * cols); i++) {
             Catalog.Sky s = list.get(i);
-            int x = gx + (i % cols) * cw, y = top + (i / cols - scroll) * 40;
-            button(g, x, y, cw - 3, 37, "", c.sky == s.id(), mx, my, () -> c.sky = s.id());
-            g.fillGradient(x + 2, y + 2, x + cw - 5, y + 24, s.swatch(), 0xFF0A0614);
-            g.drawString(font, font.plainSubstrByWidth(s.name(), cw - 8), x + 3, y + 27, 0xFFFFFFFF);
+            float x = 159 + (i % cols) * 90, y = 89 + (i / cols - scroll) * 67;
+            boolean on = selectedSky == s.id();
+            frame(g, "sky" + s.id(), x, y, 86, 63, on);
+            Ui.sky(g, x + 2, y + 2, 82, 46, s.id(), thumb, 1);
+            Ui.centered(g, Ui.width(s.name()) > 84 ? s.name().split(" ")[0] : s.name(), x + 43, y + 51, 0xFFFFFFFF);
+            if (c.sky == s.id()) { Ui.fill(g, x + 71, y + 4, 11, 11, 6, 0xFFFFFFFF); Ui.fill(g, x + 74, y + 7, 5, 5, 3, accent()); }
+            hits.add(new Hit(x, y, 86, 63, () -> selectedSky = s.id()));
         }
-        int rx = width - rw - 4, sw = rw - 16, x = rx + 8;
-        box(g, rx, 4, rw, height - 8, panel(), accent());
-        Catalog.Sky sel = Catalog.SKIES[Math.floorMod(c.sky, Catalog.SKIES.length)];
-        g.drawString(font, sel.name(), x, 10, accent());
-        button(g, x, 22, 66, 15, c.favorites.contains(sel.id()) ? "♥ Saved" : "♡ Favorite", false, mx, my,
-            () -> { if (!c.favorites.remove(sel.id())) c.favorites.add(sel.id()); });
-        button(g, x + 70, 22, 64, 15, "Random", false, mx, my, () -> c.sky = 1 + new Random().nextInt(Catalog.SKIES.length - 1));
-        if (sel.id() == 0) return;
-        Config.SkyOpts o = c.opts();
-        int y = slider(g, x, 42, sw, "Speed", o.speed, 0, 3, v -> o.speed = v);
-        y = slider(g, x, y, sw, "Brightness", o.brightness, .2f, 2, v -> o.brightness = v);
-        y = slider(g, x, y, sw, "Opacity", o.opacity, 0, 1, v -> o.opacity = v);
-        y = slider(g, x, y, sw, "Glow", o.glow, 0, 1, v -> o.glow = v);
-        if (sel.waves()) {
-            y = slider(g, x, y, sw, "Wave count", o.count, 0, 1, v -> o.count = v);
-            y = slider(g, x, y, sw, "Thickness", o.thickness, 0, 1, v -> o.thickness = v);
-        }
-        button(g, x, y + 2, sw, 14, "Direction: " + (o.reverse ? "Reverse" : "Forward"), false, mx, my, () -> o.reverse = !o.reverse);
+        button(g, 159, 427, 150, 24, c.favorites.contains(selectedSky) ? "Remove Favorite" : "Add to Favorites", false,
+            () -> { if (!c.favorites.remove(selectedSky)) c.favorites.add(selectedSky); });
+        button(g, 316, 427, 140, 24, "Random Sky", false, () -> selectedSky = 1 + new Random().nextInt(Catalog.SKIES.length - 1));
+        button(g, 463, 427, 140, 24, "Reset Settings", false, () -> c.skyOpts.remove(selectedSky));
     }
 
-    private void particles(GuiGraphics g, int mx, int my, int gx, int gw, int rw) {
+    private void skyPreview(GuiGraphics g) {
+        Config c = Config.get;
+        Catalog.Sky s = Catalog.SKIES[selectedSky];
+        Config.SkyOpts o = c.skyOpts.computeIfAbsent(s.id(), k -> new Config.SkyOpts());
+        panel(g, 625, 15, 194, 442);
+        Ui.glow(g, 631, 21, 182, 137, 10, accent());
+        Ui.sky(g, 631, 21, 182, 137, s.id(), o, 1);
+        Ui.outline(g, 631, 21, 182, 137, 11, accent());
+        Ui.text(g, s.name(), 635, 166, 0xFFFFFFFF);
+        wrap(g, SKY_TEXT[s.id()], 635, 180, 176);
+        if (s.id() != 0) {
+            float y = slider(g, 635, 206, 174, "Animation Speed", o.speed, 0, 3, v -> o.speed = v);
+            y = slider(g, 635, y, 174, "Brightness", o.brightness, .2f, 2, v -> o.brightness = v);
+            y = slider(g, 635, y, 174, "Opacity", o.opacity, 0, 1, v -> o.opacity = v);
+            y = slider(g, 635, y, 174, "Glow Intensity", o.glow, 0, 1, v -> o.glow = v);
+            if (s.waves()) {
+                y = slider(g, 635, y, 174, "Wave Count", o.count, 0, 1, v -> o.count = v);
+                y = slider(g, 635, y, 174, "Wave Thickness", o.thickness, 0, 1, v -> o.thickness = v);
+            }
+            button(g, 635, y + 2, 174, 20, "Direction: " + (o.reverse ? "Reverse" : "Forward"), false, () -> o.reverse = !o.reverse);
+        }
+        button(g, 634, 422, 176, 28, c.sky == s.id() ? "Applied" : "Apply Sky", true, () -> c.sky = s.id());
+    }
+
+    private void wrap(GuiGraphics g, String text, float x, float y, int max) {
+        String line = "";
+        for (String word : text.split(" ")) {
+            String next = line.isEmpty() ? word : line + " " + word;
+            if (Ui.width(next) > max && !line.isEmpty()) { Ui.text(g, line, x, y, 0xFFC0B0E0); y += 10; line = word; }
+            else line = next;
+        }
+        Ui.text(g, line, x, y, 0xFFC0B0E0);
+    }
+
+    private void particleList(GuiGraphics g) {
         Config c = Config.get;
         String[] cats = {"All", "Cosmic", "Magical", "Nature", "Neon", "Active"};
-        int top = filters(g, mx, my, gx, gw, cats), cols = Math.max(1, gw / 104), cw = gw / cols;
-        List<Catalog.Particle> list = new ArrayList<>();
-        for (Catalog.Particle p : Catalog.PARTICLES)
-            if (matches(p.name()) && (category == 0 || category == 5 && c.active.containsKey(p.name()) || p.category().equals(cats[category]))) list.add(p);
-        int rows = (height - top - 8) / 20;
-        maxScroll = Math.max(0, (list.size() + cols - 1) / cols - rows);
-        scroll = Math.min(scroll, maxScroll);
-        for (int i = scroll * cols; i < Math.min(list.size(), (scroll + rows) * cols); i++) {
-            Catalog.Particle p = list.get(i);
-            int x = gx + (i % cols) * cw, y = top + (i / cols - scroll) * 20;
-            boolean on = c.active.containsKey(p.name());
-            // click: enable and edit; click the one being edited again to remove it
-            button(g, x, y, cw - 3, 18, "   " + p.name(), on, mx, my, () -> {
-                if (on && p.name().equals(editing)) { c.active.remove(p.name()); editing = null; }
-                else { c.active.computeIfAbsent(p.name(), k -> new Config.PartOpts()); editing = p.name(); }
-            });
-            g.fill(x + 4, y + 6, x + 10, y + 12, 0xFF000000 | p.color());
+        header(g, "Search " + Catalog.PARTICLES.length + " particles...", cats);
+        List<Integer> list = new ArrayList<>();
+        for (int i = 0; i < Catalog.PARTICLES.length; i++) {
+            Catalog.Particle p = Catalog.PARTICLES[i];
+            boolean active = c.active.containsKey(p.name());
+            if (matches(p.name()) && (category == 0 || category >= 5 && active || p.category().equals(cats[Math.min(category, 5)]))) list.add(i);
         }
-        int rx = width - rw - 4, sw = rw - 16, x = rx + 8;
-        box(g, rx, 4, rw, height - 8, panel(), accent());
-        int y = slider(g, x, 10, sw, "Master amount", c.master, 0, 1, v -> c.master = v);
-        g.drawString(font, "Active: " + c.active.size(), x, y, 0xFFB0A8C0);
-        Config.PartOpts o = editing == null ? null : c.active.get(editing);
-        if (o == null) return;
-        g.drawString(font, font.plainSubstrByWidth(editing, sw), x, y + 14, accent());
-        y = slider(g, x, y + 28, sw, "Amount", o.intensity, 0, 1, v -> o.intensity = v);
-        y = slider(g, x, y, sw, "Size", o.size, .25f, 3, v -> o.size = v);
-        y = slider(g, x, y, sw, "Speed", o.speed, 0, 3, v -> o.speed = v);
-        y = slider(g, x, y, sw, "Opacity", o.opacity, 0, 1, v -> o.opacity = v);
-        button(g, x, y, sw, 15, "Rainbow: " + (o.rainbow ? "ON" : "OFF"), o.rainbow, mx, my, () -> o.rainbow = !o.rainbow);
+        int cols = 4, rows = 5;
+        scrollbar(g, rows, (list.size() + cols - 1) / cols);
+        for (int i = scroll * cols; i < Math.min(list.size(), (scroll + rows) * cols); i++) {
+            int id = list.get(i);
+            Catalog.Particle p = Catalog.PARTICLES[id];
+            float x = 159 + (i % cols) * 113, y = 89 + (i / cols - scroll) * 67;
+            frame(g, "part" + id, x, y, 108, 63, selectedParticle == id);
+            Ui.fill(g, x + 2, y + 2, 104, 46, 6, 0xFF090314);
+            swarm(g, id, x + 2, y + 2, 104, 46, 9, 1, 1, 1, c.active.containsKey(p.name()) && c.active.get(p.name()).rainbow);
+            Ui.centered(g, p.name(), x + 54, y + 51, 0xFFFFFFFF);
+            if (c.active.containsKey(p.name())) { Ui.fill(g, x + 93, y + 4, 11, 11, 6, 0xFFFFFFFF); Ui.fill(g, x + 96, y + 7, 5, 5, 3, accent()); }
+            hits.add(new Hit(x, y, 108, 63, () -> selectedParticle = id));
+        }
+        float y = slider(g, 163, 428, 300, "Master amount", c.master, 0, 1, v -> c.master = v);
+        button(g, 480, 427, 123, 24, "Clear all (" + c.active.size() + ")", false, () -> c.active.clear());
     }
 
-    private void drag(Slider s, double mx) {
-        float f = (float) Math.max(0, Math.min(1, (mx - s.x()) / s.w()));
+    /** 2D version of the in-world motion, used by thumbnails and the preview. */
+    private void swarm(GuiGraphics g, int id, float x, float y, float w, float h, int count, float size, float speed, float opacity, boolean rainbow) {
+        Catalog.Particle p = Catalog.PARTICLES[id];
+        double time = (System.nanoTime() / 1.0e9) % 3600.0;
+        Random rnd = new Random(id * 991L + 7);
+        for (int i = 0; i < count; i++) {
+            float a = rnd.nextFloat(), b = rnd.nextFloat(), k = rnd.nextFloat();
+            double t = time * speed * (.6 + k * .8), ph = k * 6.283;
+            double px = a, py = b; // screen space, y down
+            switch (p.motion()) {
+                case 0 -> { px += t * .03; py += Math.sin(t * .5 + ph) * .05; }
+                case 1 -> { py += t * .16; px += Math.sin(t + ph) * .05; }
+                case 2 -> { py -= t * .1; px += Math.sin(t * 1.3 + ph) * .03; }
+                case 3 -> { px += t * .5; py += t * .22; }
+                case 4 -> { px += Math.cos(t * .7 + ph) * .12; py += Math.sin(t * .7 + ph) * .12; }
+                default -> { px += Math.sin(t * 1.7 + ph) * .1; py += Math.cos(t * 1.3 + ph) * .1; }
+            }
+            float r = Math.min(Math.min(w, h) * .25f, (2 + p.size() * 18) * size * (.7f + k * .6f) * (h / 80f + .4f));
+            float sx = x + r + (float) (px - Math.floor(px)) * (w - 2 * r), sy = y + r + (float) (py - Math.floor(py)) * (h - 2 * r);
+            int rgb = p.rainbow() || rainbow ? java.awt.Color.HSBtoRGB((float) (k + time * .1), .7f, 1f) : p.color();
+            float a2 = opacity * (.75f + .25f * (float) Math.sin(t * 3 + ph * 3));
+            Ui.particle(g, sx, sy, r, p.shape(), alpha(rgb, Math.max(0, Math.min(1, a2))));
+        }
+    }
+
+    private void particlePreview(GuiGraphics g) {
+        Config c = Config.get;
+        Catalog.Particle p = Catalog.PARTICLES[selectedParticle];
+        Config.PartOpts set = c.active.get(p.name());
+        panel(g, 625, 15, 194, 442);
+        Ui.glow(g, 631, 21, 182, 137, 10, accent());
+        Ui.fill(g, 631, 21, 182, 137, 10, 0xFF090314);
+        Ui.outline(g, 631, 21, 182, 137, 10, accent());
+        int count = set == null ? 24 : Math.round(48 * c.master * set.intensity);
+        swarm(g, selectedParticle, 633, 23, 178, 133, count, set == null ? 1 : set.size, set == null ? 1 : set.speed,
+            set == null ? 1 : set.opacity, set != null && set.rainbow);
+        Ui.text(g, p.name(), 635, 166, 0xFFFFFFFF);
+        String[] moves = {"drifting", "falling", "rising", "streaking", "orbiting", "darting"};
+        wrap(g, p.category() + " particles, " + moves[p.motion()] + " around you.", 635, 180, 176);
+        if (set != null) {
+            float y = slider(g, 635, 206, 174, "Amount", set.intensity, 0, 1, v -> set.intensity = v);
+            y = slider(g, 635, y, 174, "Size", set.size, .25f, 3, v -> set.size = v);
+            y = slider(g, 635, y, 174, "Speed", set.speed, 0, 3, v -> set.speed = v);
+            y = slider(g, 635, y, 174, "Opacity", set.opacity, 0, 1, v -> set.opacity = v);
+            button(g, 635, y + 2, 174, 20, "Rainbow: " + (set.rainbow ? "ON" : "OFF"), set.rainbow, () -> set.rainbow = !set.rainbow);
+        } else wrap(g, "Apply this effect to unlock its settings.", 635, 214, 176);
+        button(g, 634, 422, 176, 28, set == null ? "Apply Particles" : "Remove", true, () -> {
+            if (c.active.remove(p.name()) == null) c.active.put(p.name(), new Config.PartOpts());
+        });
+    }
+
+    private void themes(GuiGraphics g) {
+        Config c = Config.get;
+        Ui.text(g, "Menu themes", 172, 30, 0xFFFFFFFF);
+        for (int i = 0; i < THEMES.length; i++) {
+            final int t = i;
+            float x = 172 + (i % 5) * 127, y = 52 + (i / 5) * 92;
+            int col = i == 12 ? java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 6000) / 6000f, .7f, 1f) : 0xFF000000 | ACCENTS[i];
+            frame(g, "theme" + i, x, y, 119, 82, c.theme == i);
+            Ui.fill(g, x + 6, y + 6, 107, 56, 5, i == 14 ? 0xFF000000 : 0xFF0D0518);
+            Ui.fill(g, x + 11, y + 12, 34, 8, 4, col);
+            Ui.outline(g, x + 50, y + 12, 56, 44, 4, col);
+            Ui.fill(g, x + 11, y + 26, 30, 6, 3, alpha(col, .35f));
+            Ui.fill(g, x + 11, y + 36, 30, 6, 3, alpha(col, .35f));
+            Ui.fill(g, x + 56, y + 42, 44, 3, 2, col);
+            Ui.centered(g, THEMES[i], x + 59.5f, y + 68, 0xFFFFFFFF);
+            hits.add(new Hit(x, y, 119, 82, () -> c.theme = t));
+        }
+    }
+
+    private void drag(Slider s, double x) {
+        float f = (float) Math.max(0, Math.min(1, (x - s.x()) / s.w()));
         s.set().accept(s.min() + f * (s.max() - s.min()));
     }
+    private double localX(double x) { return (x - ox) / scale; }
+    private double localY(double y) { return (y - oy) / scale; }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubled) {
-        double mx = e.x(), my = e.y();
+        double x = localX(e.x()), y = localY(e.y());
         for (Slider s : sliders)
-            if (mx >= s.x() - 3 && mx <= s.x() + s.w() + 3 && my >= s.y() && my <= s.y() + 10) { dragging = s; drag(s, mx); return true; }
+            if (x >= s.x() - 5 && x <= s.x() + s.w() + 5 && y >= s.y() - 2 && y <= s.y() + 13) { dragging = s; drag(s, x); return true; }
         for (Hit h : hits)
-            if (mx >= h.x() && mx < h.x() + h.w() && my >= h.y() && my < h.y() + h.h()) { h.run().run(); return true; }
+            if (x >= h.x() && x < h.x() + h.w() && y >= h.y() && y < h.y() + h.h()) { h.run().run(); return true; }
         return super.mouseClicked(e, doubled);
     }
     @Override
     public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-        if (dragging != null) { drag(dragging, e.x()); return true; }
+        if (dragging != null) { drag(dragging, localX(e.x())); return true; }
         return super.mouseDragged(e, dx, dy);
     }
     @Override
     public boolean mouseReleased(MouseButtonEvent e) { dragging = null; return super.mouseReleased(e); }
     @Override
-    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+    public boolean mouseScrolled(double x, double y, double sx, double sy) {
         scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(sy)));
         return true;
+    }
+    @Override
+    public boolean charTyped(CharacterEvent e) {
+        if (tab < 2 && query.length() < 30) { query += Character.toString(e.codepoint()); scroll = 0; return true; }
+        return false;
+    }
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        if (e.key() == 259 && !query.isEmpty()) { query = query.substring(0, query.length() - 1); return true; }
+        return super.keyPressed(e);
     }
     @Override
     public void removed() { Config.save(); }
