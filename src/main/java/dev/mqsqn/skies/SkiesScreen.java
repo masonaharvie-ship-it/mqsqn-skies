@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 public class SkiesScreen extends Screen {
     // Layout is the 1672x941 reference at half size, scaled to fit any window.
     private static final float VW = 836, VH = 470;
-    private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "Spotify Lyrics", "About"};
+    private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "Spotify Lyrics", "Now Playing", "About"};
     private static final String[] DIRECTIONS = {"Natural", "Down", "Up", "Left", "Right"};
     private static final String[] SKY_TEXT = {
         "The normal Minecraft sky.", "A warm sun sinking through drifting cloud.", "A deep blue night full of twinkling stars.",
@@ -124,7 +124,7 @@ public class SkiesScreen extends Screen {
     private float fade = 1;
     private boolean minimized;
     private static final int LAVENDER = 0xFFC9A8F5, BRIGHT = 0xFFFFE8FF;
-    private static final String[] ICONS = {"skies", "particles", "themes", "sounds", "payments", "settings", "sounds", "about"};
+    private static final String[] ICONS = {"skies", "particles", "themes", "sounds", "payments", "settings", "sounds", "sounds", "about"};
 
     public SkiesScreen() {
         super(Component.literal("MQSQN'S SKIES"));
@@ -187,18 +187,18 @@ public class SkiesScreen extends Screen {
         Art.sprite(g, "blossom", 96, 30, 104, 13, t * .2f, 1, 0xFFFF9BE0);
         Art.sprite(g, "blossom", 96, 133, 62, 10, -t * .2f, 1, 0xFFFF9BE0);
 
-        float marker = ease("marker", 118 + tab * 32);
-        frame(g, "marker", 25, marker, 110, 27, true);
+        float marker = ease("marker", 118 + tab * 29);
+        frame(g, "marker", 25, marker, 110, 25, true);
         for (int i = 0; i < TABS.length; i++) {
             final int n = i;
-            float y = 118 + i * 32;
-            boolean over = mx >= 25 && mx < 135 && my >= y && my < y + 27;
-            if (tab != i && over) frame(g, "tab" + i, 25, y, 110, 27, false);
+            float y = 118 + i * 29;
+            boolean over = mx >= 25 && mx < 135 && my >= y && my < y + 25;
+            if (tab != i && over) frame(g, "tab" + i, 25, y, 110, 25, false);
             float lit = ease("tabc" + i, tab == i || over ? 1 : 0);
             int color = 0xFF000000 | Themes.mix(LAVENDER, BRIGHT, lit);
-            Art.icon(g, ICONS[i], 40 + lit, y + 13.5f, 14, color);
-            Ui.text(g, TABS[i], 55 + lit * 2, y + 9, color);
-            hits.add(new Hit(25, y, 110, 27, () -> {
+            Art.icon(g, ICONS[i], 40 + lit, y + 12.5f, 13, color);
+            Ui.text(g, TABS[i], 55 + lit * 2, y + 8, color);
+            hits.add(new Hit(25, y, 110, 25, () -> {
                 if (tab != n) { tab = n; scroll = 0; category = 0; page = 0; query = ""; editing = false; slide = 0; Sounds.ui(Sounds.TAB); }
             }));
         }
@@ -313,6 +313,7 @@ public class SkiesScreen extends Screen {
             else if (tab == 4) payments(g);
             else if (tab == 5) settings(g);
             else if (tab == 6) lyrics(g);
+            else if (tab == 7) nowPlaying(g);
             else about(g);
         }
         // fades new sections in
@@ -350,7 +351,7 @@ public class SkiesScreen extends Screen {
 
     private void about(GuiGraphics g) {
         Art.draw(g, "logo", 480, 240, 386, 40, 200, 100, 0xFFFFFFFF);
-        String[] about = {"Procedural skies and particles for Minecraft.", "Version 0.8.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+        String[] about = {"Procedural skies and particles for Minecraft.", "Version 0.9.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
         for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFD9C2FF);
     }
 
@@ -456,6 +457,119 @@ public class SkiesScreen extends Screen {
                 });
                 wrap(g, "Click a preset to use it. Edit anything on the other pages, then save. * means you saved your own version.", a, 414, 620);
             }
+        }
+    }
+
+    private static final String[] CARD_PAGES = {"Card", "Style", "Text", "Parts", "Motion", "Diagnostics"};
+    private int cardPage;
+
+    private void nowPlaying(GuiGraphics g) {
+        NowPlaying.Card c = Config.get.card;
+        Ui.text(g, "Now Playing", 172, 30, 0xFFFFFFFF);
+        for (int i = 0; i < CARD_PAGES.length; i++) {
+            final int k = i;
+            button(g, 172 + i * 106, 48, 100, 24, CARD_PAGES[i], cardPage == i, () -> cardPage = k);
+        }
+        float x = 172, y = 86;
+        switch (cardPage) {
+            case 0 -> {
+                flag(g, x, y, "Music card", c.enabled, () -> c.enabled = !c.enabled);
+                button(g, x, y + 32, 300, 26, "Position: " + NowPlaying.ANCHORS[c.anchor], false, () -> c.anchor = (c.anchor + 1) % NowPlaying.ANCHORS.length);
+                y = amount(g, x, y + 66, "Custom X", c.x, 0, 1, "%", v -> { c.x = v; c.anchor = 8; });
+                y = amount(g, x, y, "Custom Y", c.y, 0, 1, "%", v -> { c.y = v; c.anchor = 8; });
+                y = amount(g, x, y, "Width", c.width, 140, 360, " px", v -> c.width = Math.round(v));
+                y = amount(g, x, y, "Height", c.height, 32, 180, " px", v -> c.height = Math.round(v));
+                y = amount(g, x, y, "Overall scale", c.scale, .5f, 2, "x", v -> c.scale = v);
+                amount(g, x, y, "Album artwork size", c.artSize, 20, 160, " px", v -> c.artSize = Math.round(v));
+            }
+            case 1 -> {
+                for (int i = 0; i < NowPlaying.STYLES.length; i++) {
+                    final int k = i;
+                    button(g, x + (i % 3) * 101, y + (i / 3) * 28, 96, 24, NowPlaying.STYLES[i], c.style == i, () -> NowPlaying.style(c, k));
+                }
+                y = amount(g, x, y + 62, "Background opacity", c.opacity, 0, 1, "%", v -> c.opacity = v);
+                y = amount(g, x, y, "Frosted glass", c.frost, 0, 1, "%", v -> c.frost = v);
+                y = amount(g, x, y, "Corner radius", c.radius, 0, 30, " px", v -> c.radius = v);
+                y = amount(g, x, y, "Border thickness", c.border, 0, 4, " px", v -> c.border = v);
+                y = amount(g, x, y, "Glow intensity", c.glow, 0, 1, "%", v -> c.glow = v);
+                button(g, x, y, 300, 26, "Border color: " + Lyrics.COLOR_NAMES[c.borderColor], false, () -> c.borderColor = (c.borderColor + 1) % Lyrics.COLORS.length);
+            }
+            case 2 -> {
+                button(g, x, y, 300, 26, "Font: " + NowPlaying.FONTS[c.font], false, () -> c.font = (c.font + 1) % 2);
+                y = amount(g, x, y + 36, "Song title size", c.titleSize, .7f, 2, "x", v -> c.titleSize = v);
+                y = amount(g, x, y, "Artist text size", c.artistSize, .6f, 1.8f, "x", v -> c.artistSize = v);
+                y = amount(g, x, y, "Progress bar thickness", c.bar, 1, 8, " px", v -> c.bar = v);
+                button(g, x, y, 300, 26, "Progress color: " + Lyrics.COLOR_NAMES[c.barColor], false, () -> c.barColor = (c.barColor + 1) % Lyrics.COLORS.length);
+            }
+            case 3 -> {
+                String[] names = {"Album artwork", "Song title", "Artist", "Album name", "Spotify icon", "Playback progress", "Playback controls", "Remaining time", "Crop artwork frame"};
+                boolean[] on = {c.art, c.title, c.artist, c.album, c.icon, c.progress, c.controls, c.remaining, c.cropArt};
+                Runnable[] run = {() -> c.art = !c.art, () -> c.title = !c.title, () -> c.artist = !c.artist, () -> c.album = !c.album,
+                    () -> c.icon = !c.icon, () -> c.progress = !c.progress, () -> c.controls = !c.controls, () -> c.remaining = !c.remaining, () -> c.cropArt = !c.cropArt};
+                for (int i = 0; i < names.length; i++) flag(g, x, y + i * 31, names[i], on[i], run[i]);
+            }
+            case 4 -> {
+                for (int i = 0; i < NowPlaying.ANIMS.length; i++) {
+                    final int k = i;
+                    button(g, x + (i % 2) * 153, y + (i / 2) * 30, 147, 26, NowPlaying.ANIMS[i], c.anim == i, () -> c.anim = k);
+                }
+                y = amount(g, x, y + 160, "Duration", c.duration, .1f, 2, "s", v -> c.duration = v);
+                y = amount(g, x, y, "Speed", c.speed, .25f, 3, "x", v -> c.speed = v);
+                amount(g, x, y, "Intensity", c.intensity, 0, 2, "x", v -> c.intensity = v);
+            }
+            default -> {
+                diagnostics(g);
+                return;
+            }
+        }
+        Ui.text(g, "Live preview", 500, 90, 0xFFD9C2FF);
+        float[] at = NowPlaying.preview(g, 500, 106, 305, 1);
+        if (at == null) {
+            wrap(g, c.enabled || Config.get.lyrics.enabled ? Media.status : "Turn the music card on to connect.", 500, 110, 300);
+            return;
+        }
+        if (c.controls) {
+            float[][] b = NowPlaying.buttons();
+            for (int i = 0; i < 5; i++) {
+                String command = NowPlaying.button(i);
+                hits.add(new Hit(at[0] + (b[i][0] - 10) * at[2], at[1] + (b[i][1] - 10) * at[2], 20 * at[2], 20 * at[2], () -> Media.command(command)));
+            }
+            wrap(g, "The buttons work here. For in-game keys, bind them under Controls.", 500, 320, 300);
+        }
+    }
+
+    private static String ago(long at) { return at == 0 ? "never" : (System.currentTimeMillis() - at) / 1000 + "s ago"; }
+
+    private void diagnostics(GuiGraphics g) {
+        Media.Track t = Media.track;
+        String[][] rows = {
+            {"Reader status", Media.status},
+            {"Spotify process", Media.processSeen ? "detected" : "not detected"},
+            {"Spotify media session", Media.sessionSeen ? "detected" : "not detected"},
+            {"Apps with media sessions", Media.sessions},
+            {"Playback status", Media.playback},
+            {"Song title", t == null ? "-" : t.title()},
+            {"Artist", t == null ? "-" : t.artist()},
+            {"Position", t == null ? "-" : String.format("%.1f of %.1f s", t.now(), t.duration())},
+            {"Last successful detection", ago(Media.lastSeen)},
+            {"Last message from reader", ago(Media.lastLine)},
+            {"Lyrics provider", !Config.get.lyrics.enabled ? "lyrics are off" : t == null ? "no song yet" : Lrc.get(t).status()},
+            {"Album artwork", Media.artStatus},
+            {"Last error", Media.error}};
+        float y = 86;
+        for (String[] row : rows) {
+            Ui.text(g, row[0], 172, y, 0xFFD9C2FF);
+            String v = row[1];
+            if (Config.get.lyrics.censor) v = Profanity.censor(v, Config.get.lyrics.threeStars);
+            int lines = 0;
+            while (!v.isEmpty() && lines++ < 3) {
+                int n = v.length();
+                while (n > 1 && Ui.width(v.substring(0, n)) > 460) n--;
+                Ui.text(g, v.substring(0, n), 340, y, 0xFFFFFFFF);
+                v = v.substring(n);
+                y += 11;
+            }
+            y += lines == 0 ? 22 : 11;
         }
     }
 

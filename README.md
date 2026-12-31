@@ -41,3 +41,9 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
   macOS asks Spotify through AppleScript (allow the permission prompt). Linux and the web player are not supported.
 - Lyrics: lrclib.net, no key. It times whole lines only, so per-word timing and karaoke are estimates.
 - 32 modes, presets, English profanity censor.
+
+## 0.9.0 (not yet tested in game)
+- Fixed: Windows detection lost the song after the first read ($p and $P are one variable in PowerShell).
+- Now Playing card (menu > Now Playing), with Diagnostics page.
+- Optional official logo: put config/mqsqnskies_spotify_logo.png. Without it a music note is shown.
+- "Frosted glass" is layered tint, not a real background blur.

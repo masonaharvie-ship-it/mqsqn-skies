@@ -1,1 +1,7 @@
-{"key.mqsqnskies.open":"Open MQSQN'S SKIES","key.category.mqsqnskies.main":"MQSQN'S SKIES"}
+{
+ "key.mqsqnskies.open": "Open MQSQN'S SKIES",
+ "key.category.mqsqnskies.main": "MQSQN'S SKIES",
+ "key.mqsqnskies.play": "Spotify: play / pause",
+ "key.mqsqnskies.next": "Spotify: next song",
+ "key.mqsqnskies.previous": "Spotify: previous song"
+}

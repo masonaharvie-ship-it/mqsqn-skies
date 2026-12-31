@@ -28,13 +28,14 @@ final class Lrc {
     private static final Pattern STAMP = Pattern.compile("\\[(\\d+):(\\d+(?:\\.\\d+)?)]");
 
     static Song get(Media.Track t) {
-        Song s = CACHE.get(t.key());
+        String key = t.key() + "\u0000" + Math.round(t.duration());
+        Song s = CACHE.get(key);
         boolean retry = s != null && s.status().startsWith("Lyrics service") && System.currentTimeMillis() - s.fetched() > 15000;
         if (s != null && !retry) return s;
         if (CACHE.size() > 60) CACHE.clear();
         Song loading = new Song(List.of(), "Loading lyrics...", System.currentTimeMillis());
-        CACHE.put(t.key(), loading);
-        Thread th = new Thread(() -> CACHE.put(t.key(), fetch(t)), "mqsqnskies-lyrics");
+        CACHE.put(key, loading);
+        Thread th = new Thread(() -> CACHE.put(key, fetch(t)), "mqsqnskies-lyrics");
         th.setDaemon(true);
         th.start();
         return loading;

@@ -33,6 +33,7 @@ public final class Config {
     public float pDensity = .7f, pSpeed = 1, pSize = 1, pOpacity = .85f, pIntensity = 1;
     public Set<Integer> themeFavorites = new HashSet<>();
     public Lyrics.Settings lyrics = new Lyrics.Settings();
+    public NowPlaying.Card card = new NowPlaying.Card();
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mqsqnskies.json");
