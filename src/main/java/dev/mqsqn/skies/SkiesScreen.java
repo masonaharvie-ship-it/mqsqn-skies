@@ -16,7 +16,8 @@ import net.minecraft.network.chat.Component;
 public class SkiesScreen extends Screen {
     // Layout is the 1672x941 reference at half size, scaled to fit any window.
     private static final float VW = 836, VH = 470;
-    private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "Spotify Lyrics", "Now Playing", "About"};
+    private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "Spotify Lyrics", "Now Playing", "About", "Block Overlays"};
+    private static final int[] ORDER = {0, 1, 9, 2, 3, 4, 5, 6, 7, 8}; // sidebar position -> tab
     private static final String[] DIRECTIONS = {"Natural", "Down", "Up", "Left", "Right"};
     private static final String[] SKY_TEXT = {
         "The normal Minecraft sky.", "A warm sun sinking through drifting cloud.", "A deep blue night full of twinkling stars.",
@@ -124,7 +125,7 @@ public class SkiesScreen extends Screen {
     private float fade = 1;
     private boolean minimized;
     private static final int LAVENDER = 0xFFC9A8F5, BRIGHT = 0xFFFFE8FF;
-    private static final String[] ICONS = {"skies", "particles", "themes", "sounds", "payments", "settings", "sounds", "sounds", "about"};
+    private static final String[] ICONS = {"skies", "particles", "themes", "sounds", "payments", "settings", "sounds", "sounds", "about", "all"};
 
     public SkiesScreen() {
         super(Component.literal("MQSQN'S SKIES"));
@@ -198,18 +199,20 @@ public class SkiesScreen extends Screen {
         Art.sprite(g, "blossom", 96, 30, 104, 13, t * .2f, 1, 0xFFFF9BE0);
         Art.sprite(g, "blossom", 96, 133, 62, 10, -t * .2f, 1, 0xFFFF9BE0);
 
-        float marker = ease("marker", 118 + tab * 29);
-        frame(g, "marker", 25, marker, 110, 25, true);
-        for (int i = 0; i < TABS.length; i++) {
-            final int n = i;
-            float y = 118 + i * 29;
-            boolean over = mx >= 25 && mx < 135 && my >= y && my < y + 25;
-            if (tab != i && over) frame(g, "tab" + i, 25, y, 110, 25, false);
+        int slot = 0;
+        while (ORDER[slot] != tab) slot++;
+        float marker = ease("marker", 118 + slot * 26);
+        frame(g, "marker", 25, marker, 110, 23, true);
+        for (int q = 0; q < ORDER.length; q++) {
+            final int i = ORDER[q], n = i;
+            float y = 118 + q * 26;
+            boolean over = mx >= 25 && mx < 135 && my >= y && my < y + 23;
+            if (tab != i && over) frame(g, "tab" + i, 25, y, 110, 23, false);
             float lit = ease("tabc" + i, tab == i || over ? 1 : 0);
             int color = 0xFF000000 | Themes.mix(LAVENDER, BRIGHT, lit);
-            Art.icon(g, ICONS[i], 40 + lit, y + 12.5f, 13, color);
-            Ui.text(g, TABS[i], 55 + lit * 2, y + 8, color);
-            hits.add(new Hit(25, y, 110, 25, () -> {
+            Art.icon(g, ICONS[i], 40 + lit, y + 11.5f, 13, color);
+            Ui.text(g, TABS[i], 55 + lit * 2, y + 7, color);
+            hits.add(new Hit(25, y, 110, 23, () -> {
                 if (tab != n) { tab = n; scroll = 0; category = 0; page = 0; query = ""; editing = false; slide = 0; Sounds.ui(Sounds.TAB); }
             }));
         }
@@ -342,6 +345,7 @@ public class SkiesScreen extends Screen {
             else if (tab == 5) settings(g);
             else if (tab == 6) lyrics(g);
             else if (tab == 7) nowPlaying(g);
+            else if (tab == 9) overlays(g);
             else about(g);
         }
         // fades new sections in
@@ -386,7 +390,7 @@ public class SkiesScreen extends Screen {
 
     private void about(GuiGraphics g) {
         logo(g, 386, 40, 200, 100);
-        String[] about = {"Procedural skies and particles for Minecraft.", "Version 1.0.1", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+        String[] about = {"Procedural skies and particles for Minecraft.", "Version 1.1.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
         for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFD9C2FF);
     }
 
@@ -550,6 +554,100 @@ public class SkiesScreen extends Screen {
         }
     }
 
+    private static final String[] OVERLAY_PAGES = {"Style", "Blocks", "Color & Glow", "Performance"};
+    private int overlayPage;
+    private boolean typingBlock;
+    private String blockName = "", blockNote = "";
+
+    private void addBlock(String typed) {
+        String id = BlockSets.id(typed);
+        if (id.isEmpty()) return;
+        if (!BlockOverlay.exists(id)) { blockNote = "No block called " + id; return; }
+        Config.get.overlay.custom.add(id);
+        Config.get.overlay.useCustom = true;
+        blockNote = "Added " + id;
+        BlockOverlay.rescan();
+    }
+
+    private void overlays(GuiGraphics g) {
+        BlockOverlay.Settings o = Config.get.overlay;
+        Ui.text(g, "Block Overlays", 172, 30, 0xFFFFFFFF);
+        for (int i = 0; i < OVERLAY_PAGES.length; i++) {
+            final int k = i;
+            button(g, 172 + i * 106, 48, 100, 24, OVERLAY_PAGES[i], overlayPage == i, () -> overlayPage = k);
+        }
+        float a = 172, b = 500, y = 90, z = 90;
+        switch (overlayPage) {
+            case 0 -> {
+                flag(g, a, 90, "Block overlays", o.enabled, () -> o.enabled = !o.enabled);
+                for (int i = 0; i < BlockOverlay.STYLES.length; i++) {
+                    final int k = i;
+                    button(g, a + (i % 4) * 160, 130 + (i / 4) * 40, 154, 32, BlockOverlay.STYLES[i], o.style == i, () -> BlockOverlay.style(o, k));
+                }
+                wrap(g, "Pick which blocks are outlined on the Blocks page. Close the menu to see them in the world.", a, 224, 620);
+                wrap(g, "Some servers forbid block highlighting. Check the rules before using it online.", a, 248, 620);
+            }
+            case 1 -> {
+                flag(g, a, 86, "All blocks", o.all, () -> { o.all = !o.all; BlockOverlay.rescan(); });
+                flag(g, a, 116, "Ores", o.ores, () -> { o.ores = !o.ores; BlockOverlay.rescan(); });
+                flag(g, a, 146, "Valuable blocks", o.valuable, () -> { o.valuable = !o.valuable; BlockOverlay.rescan(); });
+                flag(g, a, 176, "Containers", o.containers, () -> { o.containers = !o.containers; BlockOverlay.rescan(); });
+                flag(g, a, 206, "Specific blocks", o.useSpecific, () -> { o.useSpecific = !o.useSpecific; BlockOverlay.rescan(); });
+                for (int i = 0; i < BlockSets.SPECIFIC.length; i++) {
+                    String id = BlockSets.SPECIFIC[i];
+                    boolean on = o.specific.contains(id);
+                    button(g, a + (i % 2) * 153, 238 + (i / 2) * 29, 147, 25, id.replace('_', ' '), on,
+                        () -> { if (!o.specific.remove(id)) o.specific.add(id); o.useSpecific = true; BlockOverlay.rescan(); });
+                }
+                flag(g, b, 86, "Custom selection", o.useCustom, () -> { o.useCustom = !o.useCustom; BlockOverlay.rescan(); });
+                button(g, b, 116, 300, 26, "Add the block you're looking at", false, () -> {
+                    String id = BlockOverlay.lookingAt();
+                    if (id == null) blockNote = "Look at a block, then open the menu"; else addBlock(id);
+                });
+                button(g, b, 146, 300, 26, typingBlock ? blockName + "|" : "Type a block name, press Enter", typingBlock,
+                    () -> { typingBlock = true; blockName = ""; });
+                Ui.text(g, blockNote, b, 178, 0xFFC0B0E0);
+                int row = 0;
+                for (String id : new ArrayList<>(o.custom)) {
+                    if (row == 8) break;
+                    button(g, b, 192 + row++ * 29, 300, 25, id.replace('_', ' ') + "   x", false, () -> { o.custom.remove(id); BlockOverlay.rescan(); });
+                }
+            }
+            case 2 -> {
+                button(g, a, y, 300, 26, "Color mode: " + BlockOverlay.COLOR_MODES[o.colorMode], false, () -> o.colorMode = (o.colorMode + 1) % BlockOverlay.COLOR_MODES.length);
+                y = rgb(g, a, y + 34, "Outline", o.color, v -> o.color = v);
+                y = rgb(g, a, y, "Secondary", o.color2, v -> o.color2 = v);
+                Ui.fill(g, a, y, 145, 14, 5, 0xFF000000 | o.color);
+                Ui.fill(g, a + 155, y, 145, 14, 5, 0xFF000000 | o.color2);
+                z = amount(g, b, z, "Outline thickness", o.thickness, .5f, 4, "x", v -> o.thickness = v);
+                z = amount(g, b, z, "Glow intensity", o.glow, 0, 1, "%", v -> o.glow = v);
+                z = amount(g, b, z, "Glow radius (of a block)", o.glowRadius, 0, .25f, "%", v -> o.glowRadius = v);
+                z = amount(g, b, z, "Opacity", o.opacity, 0, 1, "%", v -> o.opacity = v);
+                z = amount(g, b, z, "Animation speed", o.animSpeed, 0, 3, "x", v -> o.animSpeed = v);
+                z = amount(g, b, z, "Pulse intensity", o.pulse, 0, 1, "%", v -> o.pulse = v);
+                amount(g, b, z, "Rainbow speed", o.rainbowSpeed, 0, 3, "x", v -> o.rainbowSpeed = v);
+            }
+            default -> {
+                y = amount(g, a, y, "Render distance", o.distance, 4, 48, " blocks", v -> o.distance = Math.round(v));
+                y = amount(g, a, y, "Most blocks outlined", o.limit, 100, 3000, "", v -> o.limit = Math.round(v / 100) * 100);
+                flag(g, a, y, "Show through walls", o.throughWalls, () -> o.throughWalls = !o.throughWalls);
+                wrap(g, "Through walls works only in singleplayer. On servers it would act as x-ray.", a, y + 34, 300);
+                Ui.text(g, o.enabled ? "Outlining " + BlockOverlay.count() + " blocks" : "Overlays are off", b, 94, 0xFFFFFFFF);
+            }
+        }
+    }
+
+    private float rgb(GuiGraphics g, float x, float y, String label, int color, Consumer<Integer> set) {
+        String[] names = {" red", " green", " blue"};
+        for (int i = 0; i < 3; i++) {
+            final int shift = 16 - i * 8;
+            int value = color >> shift & 255;
+            y = slider(g, x, y, 300, label + names[i], "" + value, value, 0, 255,
+                v -> set.accept(color & ~(255 << shift) | Math.round(v) << shift)) + 2;
+        }
+        return y;
+    }
+
     private static final String[] CARD_PAGES = {"Card", "Style", "Text", "Parts", "Motion", "Art Glow", "Diagnostics"};
     private int cardPage;
 
@@ -563,6 +661,7 @@ public class SkiesScreen extends Screen {
         float x = 172, y = 86;
         switch (cardPage) {
             case 0 -> {
+                flag(g, 500, 360, "Automatic Album Theme", c.albumTheme, () -> c.albumTheme = !c.albumTheme);
                 flag(g, x, y, "Music card", c.enabled, () -> c.enabled = !c.enabled);
                 button(g, x, y + 32, 300, 26, "Position: " + NowPlaying.ANCHORS[c.anchor], false, () -> c.anchor = (c.anchor + 1) % NowPlaying.ANCHORS.length);
                 button(g, x, y + 64, 148, 24, "Drag on screen", false, () -> minecraft.setScreen(new CardPlaceScreen(this)));
@@ -585,14 +684,14 @@ public class SkiesScreen extends Screen {
                 y = amount(g, x, y, "Corner radius", c.radius, 0, 30, " px", v -> c.radius = v);
                 y = amount(g, x, y, "Border thickness", c.border, 0, 4, " px", v -> c.border = v);
                 y = amount(g, x, y, "Glow intensity", c.glow, 0, 1, "%", v -> c.glow = v);
-                button(g, x, y, 300, 26, "Border color: " + Lyrics.COLOR_NAMES[c.borderColor], false, () -> c.borderColor = (c.borderColor + 1) % Lyrics.COLORS.length);
+                button(g, x, y, 300, 26, "Border color: " + (c.albumTheme ? "Album (automatic)" : Lyrics.COLOR_NAMES[c.borderColor]), false, () -> c.borderColor = (c.borderColor + 1) % Lyrics.COLORS.length);
             }
             case 2 -> {
                 button(g, x, y, 300, 26, "Font: " + NowPlaying.FONTS[c.font], false, () -> c.font = (c.font + 1) % 2);
                 y = amount(g, x, y + 36, "Song title size", c.titleSize, .7f, 2, "x", v -> c.titleSize = v);
                 y = amount(g, x, y, "Artist text size", c.artistSize, .6f, 1.8f, "x", v -> c.artistSize = v);
                 y = amount(g, x, y, "Progress bar thickness", c.bar, 1, 8, " px", v -> c.bar = v);
-                button(g, x, y, 300, 26, "Progress color: " + Lyrics.COLOR_NAMES[c.barColor], false, () -> c.barColor = (c.barColor + 1) % Lyrics.COLORS.length);
+                button(g, x, y, 300, 26, "Progress color: " + (c.albumTheme ? "Album (automatic)" : Lyrics.COLOR_NAMES[c.barColor]), false, () -> c.barColor = (c.barColor + 1) % Lyrics.COLORS.length);
             }
             case 3 -> {
                 String[] names = {"Album artwork", "Song title", "Artist", "Album name", "Spotify icon", "Playback progress", "Playback controls", "Remaining time", "Crop artwork frame"};
@@ -609,6 +708,13 @@ public class SkiesScreen extends Screen {
                 y = amount(g, x, y + 160, "Duration", c.duration, .1f, 2, "s", v -> c.duration = v);
                 y = amount(g, x, y, "Speed", c.speed, .25f, 3, "x", v -> c.speed = v);
                 amount(g, x, y, "Intensity", c.intensity, 0, 2, "x", v -> c.intensity = v);
+                flag(g, x, 340, "Floating motion", c.floating, () -> c.floating = !c.floating);
+                float fa = amount(g, x, 372, "Float intensity", c.floatIntensity, 0, 2, "x", v -> c.floatIntensity = v);
+                amount(g, x, fa, "Float speed", c.floatSpeed, .2f, 3, "x", v -> c.floatSpeed = v);
+                float fb = amount(g, 500, 322, "Vertical distance", c.floatY, 0, 15, " px", v -> c.floatY = v);
+                fb = amount(g, 500, fb - 3, "Horizontal distance", c.floatX, 0, 10, " px", v -> c.floatX = v);
+                fb = amount(g, 500, fb - 3, "Rotation", c.floatTilt, 0, 4, " deg", v -> c.floatTilt = v);
+                amount(g, 500, fb - 3, "Smoothness", c.floatSmooth, 0, 1, "%", v -> c.floatSmooth = v);
             }
             case 5 -> {
                 button(g, x, y, 300, 26, "Glow color: " + NowPlaying.GLOW_MODES[c.artGlowMode], false,
@@ -645,7 +751,7 @@ public class SkiesScreen extends Screen {
                 String command = NowPlaying.button(i);
                 hits.add(new Hit(at[0] + (b[i][0] - 10) * at[2], at[1] + (b[i][1] - 10) * at[2], 20 * at[2], 20 * at[2], () -> Media.command(command)));
             }
-            wrap(g, "The buttons work here. For in-game keys, bind them under Controls.", 500, 320, 300);
+            if (cardPage != 4) wrap(g, "The buttons work here. For in-game keys, bind them under Controls.", 500, 320, 300);
         }
     }
 
@@ -1048,6 +1154,7 @@ public class SkiesScreen extends Screen {
         if (closingAt != 0) return true;
         double x = mouseLocalX(e.x()), y = mouseLocalY(e.y());
         if (editing) commit();
+        typingBlock = false;
         for (Slider s : sliders)
             if (x >= s.x() - 5 && x <= s.x() + s.w() + 5 && y >= s.y() - 2 && y <= s.y() + 13) { dragging = s; drag(s, x); Sounds.ui(Sounds.CLICK); return true; }
         for (Hit h : hits)
@@ -1076,6 +1183,10 @@ public class SkiesScreen extends Screen {
     @Override
     public boolean charTyped(CharacterEvent e) {
         String ch = Character.toString(e.codepoint());
+        if (typingBlock) {
+            if (ch.matches("[a-zA-Z0-9_ ]") && blockName.length() < 40) blockName += ch;
+            return true;
+        }
         if (editing) {
             if (ch.matches("[0-9.,kKmMbB]") && typed.length() < 14) typed += ch;
             return true;
@@ -1085,6 +1196,12 @@ public class SkiesScreen extends Screen {
     }
     @Override
     public boolean keyPressed(KeyEvent e) {
+        if (typingBlock) {
+            if (e.key() == 257 || e.key() == 335) { addBlock(blockName); typingBlock = false; }
+            else if (e.key() == 256) typingBlock = false;
+            else if (e.key() == 259 && !blockName.isEmpty()) blockName = blockName.substring(0, blockName.length() - 1);
+            return true;
+        }
         if (editing) {
             if (e.key() == 257 || e.key() == 335) commit();
             else if (e.key() == 256) editing = false;

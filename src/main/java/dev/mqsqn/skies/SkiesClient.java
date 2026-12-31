@@ -27,6 +27,7 @@ public class SkiesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("mqsqnskies", "now_playing"), (g, delta) -> NowPlaying.hud(g));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Media.setRunning(Config.get.card.enabled || Config.get.lyrics.enabled && !Config.get.lyrics.sample);
+            BlockOverlay.tick();
             while (play.consumeClick()) Media.command("play");
             while (next.consumeClick()) Media.command("next");
             while (prev.consumeClick()) Media.command("prev");

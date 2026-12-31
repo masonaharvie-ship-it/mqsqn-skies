@@ -51,9 +51,15 @@ final class Text {
         Glyphs t = glyphs(s, size);
         Vector2f p = m.transformPosition(x, y + BASELINE, new Vector2f());
         g.pose().pushMatrix();
-        g.pose().identity();
-        g.pose().scale(1 / gui, 1 / gui);
-        g.pose().translate(Math.round(p.x * gui) - 2, Math.round(p.y * gui) - t.ascent);
+        if (Ui.gliding) {
+            g.pose().translate(x, y + BASELINE);
+            g.pose().scale(1 / (scale * gui), 1 / (scale * gui));
+            g.pose().translate(-2, -t.ascent);
+        } else {
+            g.pose().identity();
+            g.pose().scale(1 / gui, 1 / gui);
+            g.pose().translate(Math.round(p.x * gui) - 2, Math.round(p.y * gui) - t.ascent);
+        }
         g.blit(RenderPipelines.GUI_TEXTURED, t.id, 0, 0, 0f, 0f, t.w, t.h, t.w, t.h, color);
         g.pose().popMatrix();
     }

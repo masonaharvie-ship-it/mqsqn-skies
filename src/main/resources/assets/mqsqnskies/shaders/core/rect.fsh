@@ -4,7 +4,8 @@ in vec2 data; // x = radius in pixels; y = 0 fill, >0 outline width, <0 glow wid
 in vec4 col;
 out vec4 fragColor;
 void main() {
-    vec2 size = 1.0 / max(fwidth(quv), vec2(1e-5));
+    // gradient length rather than fwidth, so shapes keep their form when tilted
+    vec2 size = 1.0 / max(vec2(length(vec2(dFdx(quv.x), dFdy(quv.x))), length(vec2(dFdx(quv.y), dFdy(quv.y)))), vec2(1e-5));
     float glow = max(-data.y, 0.0);
     vec2 half_ = size * 0.5 - glow;
     float r = min(data.x, min(half_.x, half_.y));

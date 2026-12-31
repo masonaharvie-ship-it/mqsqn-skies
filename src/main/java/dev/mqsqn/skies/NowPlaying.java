@@ -36,7 +36,8 @@ final class NowPlaying {
             duration = .5f, speed = 1, intensity = 1,
             artGlow = 1, artGlowRadius = 9, artGlowOpacity = .8f;
         public int artGlowMode = 0, artGlowColor = 0xB06CFF;
-        public boolean artGlowAnim = true;
+        public boolean artGlowAnim = true, albumTheme = true, floating = false;
+        public float floatIntensity = 1, floatSpeed = 1, floatY = 4, floatX = 1.5f, floatTilt = .6f, floatSmooth = 1;
     }
 
     /** Styles are starting points: they set the sliders, which stay editable. */
@@ -68,7 +69,11 @@ final class NowPlaying {
     private static String coverFor = "", oldCoverKey = "", baked = "";
     private static long coverAt;
     private static int textureCount;
-    private static int coverColor = 0xC9A8F5, bakedVersion = -1;
+    private static int coverColor = 0xC9A8F5, coverColor2 = 0xE0C8FF, bakedVersion = -1;
+    private static long paletteAt = System.nanoTime(), songAt = System.currentTimeMillis(), floatAt = System.nanoTime();
+    private static final float[] pal = {201, 168, 245, 224, 200, 255};
+    private static double phase;
+    private static float floatAmount;
     private static String wanted = "";
     private static long wantedSince, glowAt = System.nanoTime();
     private static final float[] glowNow = {201, 168, 245};
@@ -144,11 +149,16 @@ final class NowPlaying {
             case 9 -> { e = v * v * (3 - 2 * v); a = e; s = 1 - (1 - e) * .15f * k; }
             default -> {}
         }
-        if (c.style == 3) dy += (float) Math.sin(System.nanoTime() / 9.0e8) * 3;
         float w = c.width, h = height(c);
+        float[] bob = drift(c);
+        float left = Math.max(0, Math.min(g.guiWidth() - w * scale, x + bob[0])) - x, top = Math.max(0, Math.min(g.guiHeight() - h * scale, y + bob[1])) - y;
+        dx += left;
+        dy += top;
         g.pose().pushMatrix();
         g.pose().translate(x + dx + w * scale / 2, y + dy + h * scale / 2);
+        g.pose().rotate((float) Math.toRadians(bob[2]));
         g.pose().scale(scale * s, scale * s);
+        Ui.gliding = floatAmount > .001f;
         g.pose().translate(-w / 2, -h / 2);
         Ui.pixelScale = scale * s * (float) Minecraft.getInstance().getWindow().getGuiScale();
         if (c.anim == 6 && v < 1) // soft doubled edges that pull into focus
@@ -158,7 +168,36 @@ final class NowPlaying {
         Ui.moving = v < 1;
         card(g, c, a);
         Ui.moving = false;
+        Ui.gliding = false;
         g.pose().popMatrix();
+    }
+
+    /** Floating offset {x, y, degrees}. The phase accumulates, so changing speed never jumps. */
+    private static float[] drift(Card c) {
+        long now = System.nanoTime();
+        float dt = (float) Math.min(.1, (now - floatAt) / 1.0e9);
+        floatAt = now;
+        phase += dt * c.floatSpeed * 1.4;
+        floatAmount += ((c.floating ? 1 : 0) - floatAmount) * (1 - (float) Math.exp(-dt * 3)); // ease in and out
+        float k = floatAmount * c.floatIntensity, rough = (1 - c.floatSmooth) * .35f;
+        float vy = (float) (Math.sin(phase) + rough * Math.sin(phase * 2.7));
+        float vx = (float) (Math.sin(phase * .53 + 1.3) + rough * Math.sin(phase * 2.1));
+        return new float[] {vx * c.floatX * k, vy * c.floatY * k, (float) Math.sin(phase * .71) * c.floatTilt * k};
+    }
+
+    /** Eases the two album colours towards their targets and builds the card palette from them. */
+    private static ArtColor.Palette palette() {
+        boolean ready = coverFor.equals(key);
+        // hold the last colours while the new cover loads; fall back to the menu theme if it never does
+        boolean none = !ready && System.currentTimeMillis() - songAt > 6000;
+        int theme = Themes.ALL[SkiesScreen.current()].accent();
+        int[] target = ready ? new int[] {coverColor, coverColor2} : none ? new int[] {theme, theme} : null;
+        long now = System.nanoTime();
+        float k = 1 - (float) Math.exp(-Math.min(.1, (now - paletteAt) / 1.0e9) * 4);
+        paletteAt = now;
+        if (target != null) for (int i = 0; i < 6; i++) pal[i] += ((target[i / 3] >> (16 - i % 3 * 8) & 255) - pal[i]) * k;
+        return ArtColor.palette(Math.round(pal[0]) << 16 | Math.round(pal[1]) << 8 | Math.round(pal[2]),
+            Math.round(pal[3]) << 16 | Math.round(pal[4]) << 8 | Math.round(pal[5]));
     }
 
     private static int tint(int rgb, float a) { return Math.round(Math.max(0, Math.min(1, a)) * 255) << 24 | (rgb & 0xFFFFFF); }
@@ -176,6 +215,7 @@ final class NowPlaying {
                 oldTitle = title; oldArtist = artist;
                 key = t.key();
                 changedAt = System.currentTimeMillis();
+                songAt = changedAt;
             }
             last = t;
             boolean censor = Config.get.lyrics.censor, three = Config.get.lyrics.threeStars;
@@ -242,14 +282,14 @@ final class NowPlaying {
         return out;
     }
 
-    private static void artGlow(GuiGraphics g, Card c, float x, float y, float size, float a) {
+    private static void artGlow(GuiGraphics g, Card c, ArtColor.Palette p, float x, float y, float size, float a) {
         if (c.artGlowMode == 4) return;
         int target = switch (c.artGlowMode) {
             case 1 -> Themes.ALL[SkiesScreen.current()].accent();
             case 2 -> c.artGlowColor;
             case 3 -> java.awt.Color.HSBtoRGB((float) ((System.nanoTime() / 1.0e9) % 10) / 10, .7f, 1) & 0xFFFFFF;
             // until this song's cover is here, use the theme rather than the last album's colour
-            default -> coverFor.equals(key) ? coverColor : Themes.ALL[SkiesScreen.current()].accent();
+            default -> p != null ? p.primary() : coverFor.equals(key) ? coverColor : Themes.ALL[SkiesScreen.current()].accent();
         };
         long now = System.nanoTime();
         float k = 1 - (float) Math.exp(-Math.min(.1, (now - glowAt) / 1.0e9) * 5);
@@ -273,7 +313,9 @@ final class NowPlaying {
             BufferedImage cut = src.getSubimage(sx, 0, Math.min(sw, src.getWidth() - sx), Math.min(sh, src.getHeight()));
             int[] sample = new int[48 * 48];
             scaled(cut, 48).getRGB(0, 0, 48, 48, sample, 0, 48);
-            coverColor = ArtColor.pick(sample);
+            int[] two = ArtColor.two(sample);
+            coverColor = two[0];
+            coverColor2 = two[1];
             BufferedImage out = scaled(cut, size);
             float r = corner(c) * size;
             for (int y = 0; y < size; y++)
@@ -333,14 +375,16 @@ final class NowPlaying {
     /** Draws the card with its top left at 0,0. */
     private static void card(GuiGraphics g, Card c, float a) {
         float w = c.width, h = height(c), r = c.radius;
-        int edge = Lyrics.COLORS[c.borderColor];
+        ArtColor.Palette p = c.albumTheme ? palette() : null;
+        int edge = p != null ? p.primary() : Lyrics.COLORS[c.borderColor];
+        int sub = p != null ? p.subtext() : 0xD9C2FF;
         if (c.glow > 0) { // ambient light only, no drop shadow
             float pulse = c.style == 2 ? .8f + .2f * (float) Math.sin(System.nanoTime() / 4.0e8) : 1;
             Ui.glow(g, 0, 0, w, h, r, tint(edge, a * c.glow * pulse * (c.style == 2 ? 1 : .55f)));
         }
-        Ui.fill(g, 0, 0, w, h, r, tint(c.style == 2 ? 0x0B0618 : 0x1A1240, a * c.opacity));
+        Ui.fill(g, 0, 0, w, h, r, tint(p != null ? p.background() : c.style == 2 ? 0x0B0618 : 0x1A1240, a * (p != null ? Math.max(c.opacity, .55f) : c.opacity)));
         if (c.frost > 0) { // milky layers stand in for background blur
-            Ui.fill(g, 0, 0, w, h, r, tint(0x9C8CE0, a * c.frost * .16f));
+            Ui.fill(g, 0, 0, w, h, r, tint(p != null ? p.frost() : 0x9C8CE0, a * c.frost * (p != null ? .1f : .16f)));
             Ui.fill(g, 2, 2, w - 4, h * .45f, Math.max(0, r - 2), tint(0xFFFFFF, a * c.frost * .07f));
         }
         if (c.border > 0) for (float i = 0; i < c.border; i += 1)
@@ -350,9 +394,9 @@ final class NowPlaying {
         float pad = c.art ? (h - art) / 2 : 10;
         float change = Math.min(1, (System.currentTimeMillis() - changedAt) / 450f);
         if (c.art) {
-            artGlow(g, c, pad, pad, art, a);
+            artGlow(g, c, p, pad, pad, art, a);
             float in = coverFor.equals(key) ? Math.min(1, (System.currentTimeMillis() - coverAt) / 450f) : 0;
-            Ui.fill(g, pad, pad, art, art, r * .65f, tint(0x2C1C55, a));
+            Ui.fill(g, pad, pad, art, art, r * .65f, tint(p != null ? p.background() : 0x2C1C55, a));
             if (in < 1) Art.icon(g, "sounds", pad + art / 2, pad + art / 2, art * .4f, tint(0xC9A8F5, a * (1 - in)));
             // the previous cover stays underneath while the new one fades in
             if (in > 0 && in < 1 && oldCover != null && !oldCoverKey.equals(key)) image(g, oldCover, pad, pad, art, 256, tint(0xFFFFFF, a * (1 - in)));
@@ -367,32 +411,32 @@ final class NowPlaying {
         if (change < 1 && !oldTitle.isEmpty()) { // old words slide up and out
             float out = y - change * 8;
             if (c.title) { text(g, c, oldTitle, tx, out, c.titleSize, tw - iconRoom, tint(0xFFFFFF, a * (1 - change))); out += 10 * c.titleSize; }
-            if (c.artist) text(g, c, oldArtist, tx, out, c.artistSize, tw, tint(0xD9C2FF, a * (1 - change)));
+            if (c.artist) text(g, c, oldArtist, tx, out, c.artistSize, tw, tint(sub, a * (1 - change)));
         }
         float rise = (1 - change) * 8, na = a * change;
         if (c.title) { text(g, c, title, tx, y + rise, c.titleSize, tw - iconRoom, tint(0xFFFFFF, na)); y += 10 * c.titleSize; }
-        if (c.artist) { text(g, c, artist, tx, y + rise, c.artistSize, tw, tint(0xD9C2FF, na)); y += 10 * c.artistSize; }
-        if (c.album) { text(g, c, album, tx, y + rise, .85f, tw, tint(0xA08CC0, na)); y += 10; }
+        if (c.artist) { text(g, c, artist, tx, y + rise, c.artistSize, tw, tint(sub, na)); y += 10 * c.artistSize; }
+        if (c.album) { text(g, c, album, tx, y + rise, .85f, tw, tint(p != null ? p.subtext() : 0xA08CC0, na * (p != null ? .7f : 1))); y += 10; }
 
         double pos = last.now(), dur = last.duration();
         if (c.progress) {
             y += 3;
             float f = dur > 0 ? (float) Math.min(1, pos / dur) : 0;
-            int bar = Lyrics.COLORS[c.barColor];
-            Ui.fill(g, tx, y, tw, c.bar, c.bar / 2, tint(0x8C7CC8, a * .45f));
+            int bar = p != null ? p.primary() : Lyrics.COLORS[c.barColor];
+            Ui.fill(g, tx, y, tw, c.bar, c.bar / 2, tint(p != null ? p.track() : 0x8C7CC8, a * .45f));
             if (f > 0) Ui.fill(g, tx, y, Math.max(c.bar, tw * f), c.bar, c.bar / 2, tint(bar, a));
             float dot = c.bar + 3;
-            Ui.fill(g, tx + tw * f - dot / 2, y + c.bar / 2 - dot / 2, dot, dot, dot / 2, tint(bar, a));
+            Ui.fill(g, tx + tw * f - dot / 2, y + c.bar / 2 - dot / 2, dot, dot, dot / 2, tint(p != null ? p.secondary() : bar, a));
             y += c.bar + 3;
-            text(g, c, time(pos), tx, y, .75f, 60, tint(0xE8DCFF, a));
+            text(g, c, time(pos), tx, y, .75f, 60, tint(sub, a));
             if (dur > 0) {
                 String end = c.remaining ? "-" + time(dur - pos) : time(dur);
                 float ew = textWidth(c, end) * .75f;
-                text(g, c, end, tx + tw - ew, y, .75f, 60, tint(0xE8DCFF, a));
+                text(g, c, end, tx + tw - ew, y, .75f, 60, tint(sub, a));
             }
             y += 9;
         }
-        if (c.controls) controls(g, c, tx, y + 11, tw, a);
+        if (c.controls) controls(g, c, p, tx, y + 11, tw, a);
         if (c.icon) badge(g, w - 17, 14, 16, a);
     }
 
@@ -411,10 +455,11 @@ final class NowPlaying {
     private static final String[] BUTTONS = {"shuffle", "prev", "play", "next", "repeat"};
     private static float buttonX(float x, float w, int i) { return x + w * new float[] {.05f, .26f, .5f, .74f, .95f}[i]; }
 
-    private static void controls(GuiGraphics g, Card c, float x, float y, float w, float a) {
-        int white = tint(0xF4EEFF, a), lit = tint(0x9CFF6A, a), dark = tint(0x1A1240, a);
+    private static void controls(GuiGraphics g, Card c, ArtColor.Palette pl, float x, float y, float w, float a) {
+        int white = tint(pl != null ? pl.text() : 0xF4EEFF, a), lit = tint(pl != null ? pl.secondary() : 0x9CFF6A, a), dark = tint(pl != null ? pl.background() : 0x1A1240, a);
         int sh = Media.shuffle ? lit : white, rp = Media.repeat.equals("None") ? white : lit;
         float p = buttonX(x, w, 2);
+        if (pl != null) Ui.glow(g, p - 10, y - 10, 20, 20, 10, tint(pl.primary(), a * .8f));
         Ui.fill(g, p - 10, y - 10, 20, 20, 10, white);
         if (last.playing()) { bar(g, p - 4, y - 5, 3, 10, dark); bar(g, p + 1, y - 5, 3, 10, dark); }
         else triangle(g, p + 1, y, 5, 1, dark);
@@ -469,7 +514,13 @@ final class NowPlaying {
         g.pose().scale(s, s);
         float old = Ui.pixelScale;
         Ui.pixelScale = old * s;
+        float[] bob = drift(c);
+        g.pose().translate(c.width / 2 + bob[0], height(c) / 2 + bob[1]);
+        g.pose().rotate((float) Math.toRadians(bob[2]));
+        g.pose().translate(-c.width / 2, -height(c) / 2);
+        Ui.gliding = floatAmount > .001f;
         card(g, c, 1);
+        Ui.gliding = false;
         Ui.pixelScale = old;
         g.pose().popMatrix();
         return new float[] {x, y, s};

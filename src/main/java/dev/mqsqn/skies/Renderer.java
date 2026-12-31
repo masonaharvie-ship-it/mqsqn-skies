@@ -37,8 +37,10 @@ public final class Renderer {
 
     static void render(WorldRenderContext ctx) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.level.dimension() == Level.NETHER) return;
+        if (mc.level == null) return;
         if (!(ctx.consumers() instanceof MultiBufferSource.BufferSource buffers)) return;
+        BlockOverlay.render(ctx.matrices().last(), buffers, ctx.worldState().cameraRenderState.pos); // every dimension
+        if (mc.level.dimension() == Level.NETHER) return;
         Config c = Config.get;
         float time = (float) ((System.nanoTime() / 1.0e9) % 3600.0);
         if (c.skies && c.sky != 0) {

@@ -54,3 +54,7 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 - Lyrics: new playback clock, offset presets and diagnostics, 15 fixed-position modes
 - TikTok button. For the official icon, add it as src/main/resources/assets/mqsqnskies/textures/gui/tiktok.png (128x128)
 - Music card: scroll to resize on the placement screen, colour-matched artwork glow with its own page
+
+## 1.1.0 (not yet compiled or tested in game)
+- Music card takes its colours from the album art (on by default), and has an optional floating motion
+- New Block Overlays section: 8 glowing outline styles

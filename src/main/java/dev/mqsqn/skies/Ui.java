@@ -96,6 +96,8 @@ final class Ui {
     static int width(String s) { return Text.ready() ? (int) Math.ceil(Text.width(s)) : font().width(ui(s)); }
     /** Set while something is zooming, so text textures are not rebuilt for every in-between size. */
     static boolean moving;
+    /** Set while the card floats: text then follows the exact position and tilt instead of snapping. */
+    static boolean gliding;
     static void text(GuiGraphics g, String s, float x, float y, int color) {
         if (!moving && Text.ready()) { Text.draw(g, s, x, y, color); return; }
         g.pose().pushMatrix();

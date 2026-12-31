@@ -36,6 +36,7 @@ public final class Config {
     public Set<Integer> themeFavorites = new HashSet<>();
     public Lyrics.Settings lyrics = new Lyrics.Settings();
     public NowPlaying.Card card = new NowPlaying.Card();
+    public BlockOverlay.Settings overlay = new BlockOverlay.Settings();
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mqsqnskies.json");
