@@ -50,6 +50,16 @@ final class LyricsSky {
         String song, line;
         double age, length;
         int lineNo;
+        double[] words = null;
+        double start = 0;
+        if (s.sample && s.look.fixed >= 0) {
+            double t = ((System.nanoTime() - SAMPLE_START) / 1.0e9) % 30;
+            List<LrcText.Line> demo = new ArrayList<>();
+            for (int i = 0; i < 6; i++) demo.add(new LrcText.Line(i * 5, SAMPLE[i % SAMPLE.length], null));
+            current = previous = null;
+            FixedLyrics.render(view, buffers, s, demo, t, "sample");
+            return;
+        }
         if (s.sample) {
             double t = (System.nanoTime() - SAMPLE_START) / 1.0e9;
             lineNo = (int) (t / 5);
@@ -57,14 +67,15 @@ final class LyricsSky {
         } else {
             Media.Track track = Media.track;
             if (track == null) { current = previous = null; return; }
-            List<Lrc.Line> lines = Lrc.get(track).lines();
+            List<LrcText.Line> lines = Lrc.get(track).lines();
+            if (s.look.fixed >= 0) { current = previous = null; FixedLyrics.render(view, buffers, s, lines, track.now() + s.offset, track.key()); return; }
             double pos = track.now() + s.offset;
             lineNo = -1;
             while (lineNo + 1 < lines.size() && lines.get(lineNo + 1).time() <= pos) lineNo++;
             if (lineNo < 0) { current = previous = null; return; }
-            Lrc.Line l = lines.get(lineNo);
+            LrcText.Line l = lines.get(lineNo);
             double next = lineNo + 1 < lines.size() ? lines.get(lineNo + 1).time() : l.time() + 6;
-            song = track.key(); line = l.text(); age = pos - l.time(); length = Math.max(.6, next - l.time());
+            song = track.key(); line = l.text(); words = l.words(); start = l.time(); age = pos - l.time(); length = Math.max(.6, next - l.time());
         }
 
         // A different song or censor setting removes old words at once, so nothing uncensored can linger.
@@ -76,6 +87,8 @@ final class LyricsSky {
             if (current != null) { previous = current; previous.endedAt = System.nanoTime(); }
             current = build(s, song, line, lineNo, (float) length);
             current.key = key;
+            if (words != null && words.length == current.said.size())
+                for (int i = 0; i < words.length; i++) current.said.get(i)[0] = (float) (words[i] - start);
         }
         current.age = (float) age;
 

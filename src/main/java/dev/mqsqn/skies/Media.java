@@ -37,12 +37,17 @@ final class Media {
     static volatile byte[] art;
     static volatile String artKey = "";
     static volatile int artVersion;
+    private static final SyncClock CLOCK = new SyncClock();
+    private static String artAlbum = "", songKey = "";
+    private static long songSince;
+    static volatile String clockInfo = "-";
 
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> kill()));
     }
 
     static void setRunning(boolean on) {
+        if (on) fallbackArt();
         if (on == wanted) {
             // a reader that has gone silent is restarted
             if (on && process != null && OS.contains("win") && System.currentTimeMillis() - lastLine > 20000) {
@@ -120,6 +125,8 @@ final class Media {
           $propsType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
           $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
           $repeatType = [Windows.Media.MediaPlaybackAutoRepeatMode,Windows.Media,ContentType=WindowsRuntime]
+          $inputType = [Windows.Storage.Streams.IInputStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
+          $asStream = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [Type[]]@($inputType))
         } catch { Say @('E', (Clean $_)); exit 1 }
         function Await($op, $type) { $task = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); if (-not $task.Wait(3000)) { throw 'Windows did not answer in time' }; $task.Result }
         $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
@@ -153,10 +160,10 @@ final class Media {
               $props = Await ($session.TryGetMediaPropertiesAsync()) $propsType
               $line = $session.GetTimelineProperties()
               $state = $session.GetPlaybackInfo()
-              $age = ([DateTimeOffset]::Now - $line.LastUpdatedTime).TotalSeconds
+              $stampMs = $line.LastUpdatedTime.ToUnixTimeMilliseconds()
               $title = Clean $props.Title
               $artist = Clean $props.Artist
-              Say @('T', $title, $artist, (Clean $props.AlbumTitle), $line.Position.TotalSeconds.ToString($inv), $line.EndTime.TotalSeconds.ToString($inv), [string]$state.PlaybackStatus, $age.ToString($inv), [string]$state.IsShuffleActive, [string]$state.AutoRepeatMode)
+              Say @('T', $title, $artist, (Clean $props.AlbumTitle), $line.Position.TotalSeconds.ToString($inv), $line.EndTime.TotalSeconds.ToString($inv), [string]$state.PlaybackStatus, '0', [string]$state.IsShuffleActive, [string]$state.AutoRepeatMode, [string]$stampMs)
               $song = $title + $tab + $artist
               if ($song -ne $lastSong) { $lastSong = $song; $artTries = 0; $artDue = [DateTime]::Now }
               if ($artTries -lt 3 -and [DateTime]::Now -ge $artDue) {
@@ -164,7 +171,7 @@ final class Media {
                 try {
                   if ($props.Thumbnail) {
                     $winStream = Await ($props.Thumbnail.OpenReadAsync()) $streamType
-                    $netStream = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($winStream)
+                    $netStream = $asStream.Invoke($null, @($winStream))
                     $memory = New-Object System.IO.MemoryStream
                     $netStream.CopyTo($memory)
                     Say @('A', $title, $artist, [Convert]::ToBase64String($memory.ToArray()))
@@ -220,11 +227,24 @@ final class Media {
             macArtUrl = f[9];
             HttpResponse<byte[]> r = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()
                 .send(HttpRequest.newBuilder(URI.create(f[9])).timeout(Duration.ofSeconds(8)).build(), HttpResponse.BodyHandlers.ofByteArray());
-            if (r.statusCode() == 200) setArt(f[0] + "\u0000" + f[1], r.body());
+            if (r.statusCode() == 200) setArt(f[0] + "\u0000" + f[1], r.body(), f[2]);
         }
     }
 
-    private static void setArt(String key, byte[] bytes) {
+    private static void fallbackArt() {
+        Track t = track;
+        if (t == null) return;
+        if (!t.key().equals(songKey)) { songKey = t.key(); songSince = System.currentTimeMillis(); }
+        // give Windows a few seconds to deliver its own cover first
+        if (t.key().equals(artKey) || System.currentTimeMillis() - songSince < 3500) return;
+        byte[] b = ArtLookup.get(t.key(), t.title(), t.artist(), t.album());
+        if (b != null) setArt(t.key(), b, t.album());
+    }
+
+    private static synchronized void setArt(String key, byte[] bytes, String album) {
+        // right after a skip Windows can still hand out the previous song's cover
+        if (!key.equals(artKey) && Arrays.equals(bytes, art) && !album.equals(artAlbum)) return;
+        artAlbum = album;
         artStatus = "received (" + bytes.length / 1024 + " KB)";
         if (key.equals(artKey) && Arrays.equals(bytes, art)) return;
         art = bytes;
@@ -248,7 +268,10 @@ final class Media {
                     status = processSeen ? "Spotify is open but has no media session yet" : "Waiting for the Spotify desktop app";
                 }
                 case "T" -> readTrack(f);
-                case "A" -> setArt(f[1] + "\u0000" + f[2], Base64.getDecoder().decode(f[3]));
+                case "A" -> {
+                    Track now = track;
+                    setArt(f[1] + "\u0000" + f[2], Base64.getDecoder().decode(f[3]), now == null ? "" : now.album());
+                }
                 case "X" -> artStatus = f[1];
                 case "E" -> { error = f[1]; status = "Media reader error (see Diagnostics)"; }
                 default -> { if (!line.isBlank()) error = line.strip(); } // PowerShell's own messages
@@ -262,17 +285,19 @@ final class Media {
         playback = f[6];
         if (f[1].isBlank()) { track = null; status = "Spotify has a session but sent no song title"; return; }
         boolean playing = f[6].equalsIgnoreCase("playing");
-        double pos = num(f[4]), dur = num(f[5]), age = num(f[7]);
-        if (playing && age > 0 && (dur <= 0 || age <= dur)) pos += age;
+        double raw = num(f[4]), dur = num(f[5]);
+        long stamp = f.length > 10 ? Long.parseLong(f[10].strip()) : 0;
         shuffle = f.length > 8 && f[8].equalsIgnoreCase("true");
         repeat = f.length > 9 ? (f[9].equals("true") ? "List" : f[9].equals("false") ? "None" : f[9]) : "None";
         lastSeen = System.currentTimeMillis();
         status = "Connected";
         if (f[6].equalsIgnoreCase("stopped") || f[6].equalsIgnoreCase("closed")) { track = null; status = "Spotify is stopped"; return; }
+        long wall = System.currentTimeMillis();
+        double pos = CLOCK.update(f[1] + "\u0000" + f[2], raw, stamp, playing, dur, wall);
+        clockInfo = String.format("Windows said %.1f s, sample age %s", raw, stamp > 0 ? (wall - stamp) / 1000 + " s" : "live");
         Track old = track;
-        // keep the smooth clock unless the song or position really changed
         if (old != null && playing && old.playing && old.title.equals(f[1]) && old.artist.equals(f[2])
-                && old.duration == dur && Math.abs(old.now() - pos) < .4) return;
+                && old.duration == dur && Math.abs(old.now() - pos) < .05) return;
         track = new Track(f[1], f[2], f[3], pos, dur, playing, System.nanoTime());
     }
 

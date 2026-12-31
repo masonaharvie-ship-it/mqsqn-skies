@@ -28,6 +28,8 @@ public final class Config {
     public double soundMin = 1;
     public boolean[] uiOn = {true, true, true, true, true, true};
     public float[] uiVolume = {.7f, .7f, .6f, .5f, .25f, .6f};
+    public float logoGlow = .7f;
+    public boolean logoPulse = true;
     public int menuTheme = 0, pDirection = 0;
     public boolean themeParticles = true, seasonal;
     public float pDensity = .7f, pSpeed = 1, pSize = 1, pOpacity = .85f, pIntensity = 1;

@@ -1,4 +1,4 @@
-# MQSQN'S SKIES 0.4.0
+# MQSQN'S SKIES 1.0.0
 
 Minecraft 1.21.11, Fabric Loader, Fabric API, Java 21. Open the menu with Right Shift.
 
@@ -47,3 +47,9 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 - Now Playing card (menu > Now Playing), with Diagnostics page.
 - Optional official logo: put config/mqsqnskies_spotify_logo.png. Without it a music note is shown.
 - "Frosted glass" is layered tint, not a real background blur.
+
+## 1.0.0 (not yet compiled or tested in game)
+- Smoother panel glow, sharp menu text, live theme preview, theme-coloured logo glow
+- Music card: no drop shadow, drag to place, artwork fallback from the iTunes search (song, artist and album are sent)
+- Lyrics: new playback clock, offset presets and diagnostics, 15 fixed-position modes
+- TikTok button. For the official icon, add it as src/main/resources/assets/mqsqnskies/textures/gui/tiktok.png (128x128)

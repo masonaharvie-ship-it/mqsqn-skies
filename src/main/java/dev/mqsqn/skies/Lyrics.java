@@ -24,6 +24,7 @@ final class Lyrics {
 
     /** Everything a preset stores. Sizes and distances are in degrees of sky. */
     static final class Look {
+        public int fixed = -1; // -1 = the scattered modes, otherwise FixedLyrics.MODES
         public int mode = SCATTER, font = 1, color = 0, direction = 0, maxWords = 8, chaosTypes = 4;
         public float minSize = 2.2f, maxSize = 3.4f, minDist = 1.5f, maxDist = 30, scatter = .8f, opacity = 1,
             speed = 1, spawn = 1, randomness = .5f, rotation = 4, glow = .4f, trail = .5f, depth = .5f, fadeIn = .35f, fadeOut = .6f;
@@ -33,6 +34,8 @@ final class Lyrics {
     static final class Settings {
         public boolean enabled, censor, threeStars, follow = true, newPositions = true, sample;
         public float yaw = 0, width = 100, low = 12, high = 48, offset = 0;
+        public float fx = 0, fy = 28, move = 3, spacing = 1.6f, transition = .4f, prevOpacity = .45f, nextOpacity = .35f;
+        public int align = 1, lines = 3;
         public String preset = "Dreamy";
         public Look look = new Look();
         public Map<String, Look> saved = new LinkedHashMap<>();

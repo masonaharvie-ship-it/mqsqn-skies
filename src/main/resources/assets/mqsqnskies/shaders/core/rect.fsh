@@ -11,7 +11,13 @@ void main() {
     vec2 q = abs((quv - 0.5) * size) - half_ + r;
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
     float a;
-    if (glow > 0.0) a = d > 0.0 ? pow(clamp(1.0 - d / glow, 0.0, 1.0), 2.0) * 0.55 : 0.0;
+    if (glow > 0.0) {
+        // smooth falloff that meets the panel edge with the same one-pixel coverage as the fill
+        float k = clamp(1.0 - max(d, 0.0) / glow, 0.0, 1.0);
+        a = k * k * k * 0.6 * clamp(d + 0.5, 0.0, 1.0);
+        // a little noise hides colour banding in wide soft gradients
+        a += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0 * step(0.004, a);
+    }
     else {
         a = clamp(0.5 - d, 0.0, 1.0);
         if (data.y > 0.0) a *= clamp(d + data.y + 0.5, 0.0, 1.0);

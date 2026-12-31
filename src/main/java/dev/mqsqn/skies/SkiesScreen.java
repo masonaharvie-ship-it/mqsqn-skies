@@ -134,8 +134,10 @@ public class SkiesScreen extends Screen {
         Sounds.ui(Sounds.OPEN);
     }
 
+    private static int trying = -1; // theme being previewed but not applied
     private static int current() {
         Config c = Config.get;
+        if (trying >= 0) return trying;
         if (c.seasonal) {
             var date = java.time.LocalDate.now();
             int m = date.getMonthValue(), d = date.getDayOfMonth();
@@ -173,12 +175,21 @@ public class SkiesScreen extends Screen {
         g.pose().popMatrix();
     }
 
+    private void logo(GuiGraphics g, float x, float y, float w, float h) {
+        Config c = Config.get;
+        float t = (float) ((System.nanoTime() / 1.0e9) % 3600);
+        int glow = theme().name().equals("Holographic") ? java.awt.Color.HSBtoRGB(t * .08f, .7f, 1) : accent();
+        float k = c.logoGlow * (c.logoPulse ? .85f + .15f * (float) Math.sin(t * 1.8f) : 1);
+        if (k > .02f) Art.draw(g, "logo_glow", 480, 240, x, y, w, h, alpha(glow, k));
+        Art.draw(g, "logo_core", 480, 240, x, y, w, h, 0xFFFFFFFF);
+    }
+
     private void sidebar(GuiGraphics g) {
         float t = (float) ((System.nanoTime() / 1.0e9) % 3600);
         panel(g, 18, 34, 123, 420);
-        Art.sprite(g, "glow", 64, 80, 72, 130, 0, 1, alpha(accent(), .3f + .1f * (float) Math.sin(t * 1.5)));
+        
         Art.draw(g, "cloud", 192, 192, 52, 30 + (float) Math.sin(t * 1.3) * 2.5f, 52, 52, 0xFFFFFFFF);
-        Art.draw(g, "logo", 480, 240, 22, 50, 116, 58, 0xFFFFFFFF);
+        logo(g, 22, 50, 116, 58);
         Art.draw(g, "comet", 256, 96, 34, 88, 98, 30, 0xFFFFFFFF);
         float k = (t % 6) / 1.2f;
         if (k < 1) Art.draw(g, "comet", 256, 96, 20 + k * 68, 58 - k * 20, 52, 20, alpha(0xFFFFFF, (float) Math.sin(k * 3.14159)));
@@ -202,12 +213,28 @@ public class SkiesScreen extends Screen {
                 if (tab != n) { tab = n; scroll = 0; category = 0; page = 0; query = ""; editing = false; slide = 0; Sounds.ui(Sounds.TAB); }
             }));
         }
-        frame(g, "premium", 25, 380, 110, 46, false);
-        Art.icon(g, "crown", 40, 393, 16, 0xFFFFD45A);
-        Ui.text(g, "Premium Skies", 52, 388, 0xFFFFD45A);
-        Ui.text(g, "Make your menu", 33, 402, LAVENDER);
-        Ui.text(g, "truly yours.", 33, 412, LAVENDER);
-        hits.add(new Hit(25, 380, 110, 46, () -> { tab = 2; page = 0; query = ""; category = 0; slide = 0; Sounds.ui(Sounds.TAB); }));
+        frame(g, "tiktok", 25, 380, 110, 46, false);
+        tiktokIcon(g, 40, 403);
+        Ui.text(g, "TikTok", 55, 392, BRIGHT);
+        Ui.text(g, "@mqsqn.alt", 55, 405, LAVENDER);
+        hits.add(new Hit(25, 380, 110, 46, () -> openLink("https://www.tiktok.com/@mqsqn.alt")));
+    }
+
+    private static Boolean hasTikTokIcon;
+
+    /** The official icon if it is bundled as textures/gui/tiktok.png, otherwise a music note. */
+    private void tiktokIcon(GuiGraphics g, float cx, float cy) {
+        if (hasTikTokIcon == null) hasTikTokIcon = SkiesScreen.class.getResource("/assets/mqsqnskies/textures/gui/tiktok.png") != null;
+        if (hasTikTokIcon) Art.draw(g, "tiktok", 128, 128, cx - 9, cy - 9, 18, 18, 0xFFFFFFFF);
+        else Art.icon(g, "sounds", cx, cy, 16, BRIGHT);
+    }
+
+    private static void openLink(String url) {
+        String os = System.getProperty("os.name", "").toLowerCase();
+        String[] cmd = os.contains("win") ? new String[] {"rundll32", "url.dll,FileProtocolHandler", url}
+            : new String[] {os.contains("mac") ? "open" : "xdg-open", url};
+        try { new ProcessBuilder(cmd).start(); }
+        catch (java.io.IOException e) { System.err.println("[mqsqnskies] could not open " + url + ": " + e); }
     }
 
     /** Eases a named value towards its target, independent of frame rate. */
@@ -272,6 +299,7 @@ public class SkiesScreen extends Screen {
 
         if (dragging == null) scale = Math.min(width / VW, height / VH) * Math.max(.5f, Math.min(1.3f, Config.get.menuScale)) / 1.3f;
         float zoom = scale * (.88f + .12f * shown);
+        Ui.moving = open < 1 || closing > 0;
         ox = (width - VW * zoom) / 2; oy = (height - VH * zoom) / 2 + (1 - shown) * 30;
         mx = (mouseX - ox) / zoom; my = (mouseY - oy) / zoom;
         Ui.pixelScale = zoom * (float) minecraft.getWindow().getGuiScale();
@@ -330,7 +358,12 @@ public class SkiesScreen extends Screen {
         }
         Themes.corners(g, th, VW, VH, shown);
         Themes.particles(g, th, VW, VH);
+        if (trying >= 0) {
+            button(g, VW / 2 - 130, -11, 150, 22, "Apply " + th.name(), true, () -> { int id = trying; trying = -1; apply(id); });
+            button(g, VW / 2 + 30, -11, 100, 22, "Stop preview", false, this::stopTrying);
+        }
         g.pose().popMatrix();
+        Ui.moving = false;
 
         if (!hoverNow.equals(hovered)) {
             if (!hoverNow.isEmpty() && closingAt == 0) Sounds.ui(Sounds.HOVER);
@@ -346,16 +379,18 @@ public class SkiesScreen extends Screen {
         button(g, 172, 124, 220, 28, "Theme background: " + (c.backdrop ? "ON" : "OFF"), c.backdrop, () -> c.backdrop = !c.backdrop);
         float y = slider(g, 172, 172, 300, "Menu Scale", c.menuScale, .5f, 1.3f, v -> c.menuScale = Math.round(v * 10) / 10f);
         slider(g, 172, y + 4, 300, "Menu Background Opacity", c.menuOpacity, 0, 1, v -> c.menuOpacity = v);
+        float z = slider(g, 500, 172, 300, "Logo glow", Math.round(c.logoGlow * 100) + "%", c.logoGlow, 0, 1, v -> c.logoGlow = v);
+        button(g, 500, z + 4, 300, 26, "Logo glow animation: " + (c.logoPulse ? "ON" : "OFF"), c.logoPulse, () -> c.logoPulse = !c.logoPulse);
         button(g, 172, 240, 220, 28, "Reset all settings", false, () -> { Config.get = new Config(); selectedSky = Config.get.sky; selectedTheme = current(); anim.clear(); });
     }
 
     private void about(GuiGraphics g) {
-        Art.draw(g, "logo", 480, 240, 386, 40, 200, 100, 0xFFFFFFFF);
-        String[] about = {"Procedural skies and particles for Minecraft.", "Version 0.9.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+        logo(g, 386, 40, 200, 100);
+        String[] about = {"Procedural skies and particles for Minecraft.", "Version 1.0.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
         for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFD9C2FF);
     }
 
-    private static final String[] LYRIC_PAGES = {"Main", "Modes", "Motion", "Layout", "Look", "Presets"};
+    private static final String[] LYRIC_PAGES = {"Main", "Modes", "Fixed", "Sync", "Motion", "Layout", "Look", "Presets"};
     private int lyricPage;
 
     private void flag(GuiGraphics g, float x, float y, String label, boolean on, Runnable run) {
@@ -372,7 +407,7 @@ public class SkiesScreen extends Screen {
         Ui.text(g, "Spotify Lyrics", 172, 30, 0xFFFFFFFF);
         for (int i = 0; i < LYRIC_PAGES.length; i++) {
             final int k = i;
-            button(g, 172 + i * 106, 48, 100, 24, LYRIC_PAGES[i], lyricPage == i, () -> lyricPage = k);
+            button(g, 172 + i * 81, 48, 77, 24, LYRIC_PAGES[i], lyricPage == i, () -> lyricPage = k);
         }
         float a = 172, b = 500, y = 90, z = 90;
         switch (lyricPage) {
@@ -381,7 +416,6 @@ public class SkiesScreen extends Screen {
                 flag(g, a, 124, "Censor Profanity", s.censor, () -> s.censor = !s.censor);
                 flag(g, a, 158, "Always exactly ***", s.threeStars, () -> s.threeStars = !s.threeStars);
                 flag(g, a, 192, "Preview with sample words", s.sample, () -> s.sample = !s.sample);
-                amount(g, a, 232, "Lyric timing (+ is earlier)", s.offset, -5, 5, "s", v -> s.offset = Math.round(v * 10) / 10f);
                 Media.Track t = Media.track;
                 wrap(g, !s.enabled ? "Turn on, then play music in the Spotify desktop app." : s.sample ? "Showing sample words. Close the menu to see them." : Media.status, b, 94, 300);
                 if (s.enabled && !s.sample && t != null) {
@@ -394,13 +428,40 @@ public class SkiesScreen extends Screen {
             case 1 -> {
                 for (int i = 0; i < Lyrics.MODES.length; i++) {
                     final int k = i;
-                    button(g, a + (i % 4) * 160, 82 + (i / 4) * 36, 154, 30, Lyrics.MODES[i], l.mode == i, () -> l.mode = k);
+                    button(g, a + (i % 4) * 160, 82 + (i / 4) * 36, 154, 30, Lyrics.MODES[i], l.fixed < 0 && l.mode == i, () -> { l.mode = k; l.fixed = -1; });
                 }
                 flag(g, a, 376, "Random mode every line", l.randomMode, () -> l.randomMode = !l.randomMode);
                 flag(g, b, 376, "Chaos Mix: calm only", l.calm, () -> l.calm = !l.calm);
                 amount(g, a, 412, "Chaos Mix: animation types", l.chaosTypes, 2, 10, "", v -> l.chaosTypes = Math.round(v));
             }
             case 2 -> {
+                button(g, a, 82, 154, 30, "Off (scattered)", l.fixed < 0, () -> l.fixed = -1);
+                for (int i = 0; i < FixedLyrics.MODES.length; i++) {
+                    final int k = i, n = i + 1;
+                    button(g, a + (n % 4) * 160, 82 + (n / 4) * 34, 154, 30, FixedLyrics.MODES[i], l.fixed == i, () -> l.fixed = k);
+                }
+                y = amount(g, a, 224, "Horizontal position", s.fx, -90, 90, " deg", v -> s.fx = v);
+                y = amount(g, a, y, "Vertical position", s.fy, 5, 75, " deg", v -> s.fy = v);
+                y = amount(g, a, y, "Maximum movement", s.move, 0, 10, " deg", v -> s.move = v);
+                y = amount(g, a, y, "Line spacing", s.spacing, 1.1f, 3, "x", v -> s.spacing = v);
+                button(g, a, y, 300, 24, "Align: " + FixedLyrics.ALIGN[s.align], false, () -> s.align = (s.align + 1) % 3);
+                z = amount(g, b, 224, "Maximum visible lines", s.lines, 1, 6, "", v -> s.lines = Math.round(v));
+                z = amount(g, b, z, "Transition time", s.transition, 0, 2, "s", v -> s.transition = v);
+                z = amount(g, b, z, "Previous line opacity", s.prevOpacity, 0, 1, "%", v -> s.prevOpacity = v);
+                amount(g, b, z, "Upcoming line opacity", s.nextOpacity, 0, 1, "%", v -> s.nextOpacity = v);
+            }
+            case 3 -> {
+                int ms = Math.round(s.offset * 1000);
+                Ui.text(g, "Lyrics Sync Offset (+ shows lyrics earlier)", a, 86, 0xFFD9C2FF);
+                int[] presets = {-2000, -1000, -500, 0, 500, 1000, 2000};
+                for (int i = 0; i < presets.length; i++) {
+                    final int v = presets[i];
+                    button(g, a + i * 92, 100, 88, 24, (v > 0 ? "+" : "") + v + " ms", ms == v, () -> s.offset = v / 1000f);
+                }
+                slider(g, a, 134, 640, "Fine adjustment", ms + " ms", s.offset, -5, 5, v -> s.offset = Math.round(v * 20) / 20f);
+                syncInfo(g, s, a, 176);
+            }
+            case 4 -> {
                 y = amount(g, a, y, "Movement speed", l.speed, .2f, 3, "x", v -> l.speed = v);
                 y = amount(g, a, y, "Word spawn frequency", l.spawn, .5f, 3, "x", v -> l.spawn = v);
                 y = amount(g, a, y, "Randomness intensity", l.randomness, 0, 1, "%", v -> l.randomness = v);
@@ -412,7 +473,7 @@ public class SkiesScreen extends Screen {
                 z = amount(g, b, z, "Simulated depth", l.depth, 0, 1, "%", v -> l.depth = v);
                 button(g, b, z, 300, 26, "Direction: " + Lyrics.DIRECTIONS[l.direction], false, () -> l.direction = (l.direction + 1) % 5);
             }
-            case 3 -> {
+            case 5 -> {
                 y = amount(g, a, y, "Scatter amount", l.scatter, 0, 1, "%", v -> l.scatter = v);
                 y = amount(g, a, y, "Maximum visible words", l.maxWords, 1, 20, "", v -> l.maxWords = Math.round(v));
                 y = amount(g, a, y, "Minimum distance", l.minDist, 0, 8, " deg", v -> l.minDist = v);
@@ -424,7 +485,7 @@ public class SkiesScreen extends Screen {
                 z = amount(g, b, z, s.follow ? "Turn from where you look" : "Compass direction", s.yaw, -180, 180, " deg", v -> s.yaw = Math.round(v / 5) * 5);
                 flag(g, b, z, "Follow where you look", s.follow, () -> s.follow = !s.follow);
             }
-            case 4 -> {
+            case 6 -> {
                 button(g, a, y, 300, 26, "Font: " + Lyrics.FONTS[l.font], false, () -> l.font = (l.font + 1) % 3);
                 button(g, a, y + 34, 300, 26, "Color: " + Lyrics.COLOR_NAMES[l.color], false, () -> l.color = (l.color + 1) % Lyrics.COLORS.length);
                 Ui.fill(g, a + 12, y + 40, 14, 14, 7, 0xFF000000 | Lyrics.COLORS[l.color]);
@@ -460,6 +521,35 @@ public class SkiesScreen extends Screen {
         }
     }
 
+    private void syncInfo(GuiGraphics g, Lyrics.Settings s, float x, float y) {
+        Media.Track t = Media.track;
+        Lrc.Song song = t == null || !s.enabled ? null : Lrc.get(t);
+        String position = "-", stamp = "-", line = "-", next = "-", source = song == null ? "-" : song.status();
+        if (song != null) {
+            double pos = t.now();
+            var lines = song.lines();
+            int i = -1;
+            while (i + 1 < lines.size() && lines.get(i + 1).time() <= pos + s.offset) i++;
+            position = String.format("%.2f s", pos);
+            if (i >= 0) {
+                stamp = String.format("%.2f s", lines.get(i).time());
+                line = s.censor ? Profanity.censor(lines.get(i).text(), s.threeStars) : lines.get(i).text();
+                source = "LRCLIB, " + (lines.get(i).words() != null ? "word timing" : "line timing only");
+            }
+            if (i + 1 < lines.size()) next = String.format("%.2f s", lines.get(i + 1).time());
+        }
+        String[][] rows = {{"Spotify position", position}, {"Current lyric time", stamp},
+            {"Offset", Math.round(s.offset * 1000) + " ms"}, {"Current lyric", line}, {"Next lyric time", next},
+            {"Timing source", source}, {"Windows timeline", Media.clockInfo}};
+        for (String[] row : rows) {
+            Ui.text(g, row[0], x, y, 0xFFD9C2FF);
+            String v = row[1];
+            while (v.length() > 1 && Ui.width(v) > 500) v = v.substring(0, v.length() - 1);
+            Ui.text(g, v, x + 140, y, 0xFFFFFFFF);
+            y += 16;
+        }
+    }
+
     private static final String[] CARD_PAGES = {"Card", "Style", "Text", "Parts", "Motion", "Diagnostics"};
     private int cardPage;
 
@@ -475,7 +565,9 @@ public class SkiesScreen extends Screen {
             case 0 -> {
                 flag(g, x, y, "Music card", c.enabled, () -> c.enabled = !c.enabled);
                 button(g, x, y + 32, 300, 26, "Position: " + NowPlaying.ANCHORS[c.anchor], false, () -> c.anchor = (c.anchor + 1) % NowPlaying.ANCHORS.length);
-                y = amount(g, x, y + 66, "Custom X", c.x, 0, 1, "%", v -> { c.x = v; c.anchor = 8; });
+                button(g, x, y + 64, 148, 24, "Drag on screen", false, () -> minecraft.setScreen(new CardPlaceScreen(this)));
+                button(g, x + 152, y + 64, 148, 24, "Reset position", false, () -> { c.anchor = 0; c.x = .5f; c.y = .1f; });
+                y = amount(g, x, y + 94, "Custom X", c.x, 0, 1, "%", v -> { c.x = v; c.anchor = 8; });
                 y = amount(g, x, y, "Custom Y", c.y, 0, 1, "%", v -> { c.y = v; c.anchor = 8; });
                 y = amount(g, x, y, "Width", c.width, 140, 360, " px", v -> c.width = Math.round(v));
                 y = amount(g, x, y, "Height", c.height, 32, 180, " px", v -> c.height = Math.round(v));
@@ -677,8 +769,9 @@ public class SkiesScreen extends Screen {
         });
 
         Themes.Theme th = Themes.ALL[selectedTheme];
-        if (selectedTheme == 0) Art.draw(g, "preview_sakura", 552, 309, 627, 93, 188, 105, 0xFFFFFFFF);
-        else Themes.art(g, selectedTheme, 627, 93, 188, 105, 1);
+        livePreview(g, selectedTheme, 627, 93, 188);
+        hits.add(new Hit(627, 93, 188, 105, () -> { previousId = current(); previous = theme(); fade = 0; trying = selectedTheme; }));
+        Ui.text(g, "Click to try it full size", 660, 82, LAVENDER);
         float since = (System.currentTimeMillis() - picked) / 350f;
         if (since < 1) Ui.fill(g, 627, 93, 188, 105, 8, alpha(0x14062A, 1 - since));
         Ui.outline(g, 627, 93, 188, 105, 8, accent());
@@ -702,10 +795,52 @@ public class SkiesScreen extends Screen {
         button(g, 725, 410, 90, 17, "Seasonal: " + (c.seasonal ? "ON" : "OFF"), c.seasonal, () -> {
             previousId = current(); previous = theme(); fade = 0; c.seasonal = !c.seasonal;
         });
-        button(g, 632, 431, 180, 22, current() == selectedTheme ? "Applied" : "Apply Theme", true, () -> apply(selectedTheme));
+        button(g, 632, 431, 180, 22, trying < 0 && current() == selectedTheme ? "Applied" : "Apply Theme", true, () -> apply(selectedTheme));
+    }
+
+    private void stopTrying() {
+        if (trying < 0) return;
+        previousId = trying;
+        previous = theme();
+        trying = -1;
+        fade = 0;
+    }
+
+    /** The real menu pieces drawn small, in the chosen theme, without applying it. */
+    private void livePreview(GuiGraphics g, int id, float x, float y, float w) {
+        int was = trying, hitCount = hits.size(), sliderCount = sliders.size();
+        float wasX = mx, wasY = my, wasPixel = Ui.pixelScale, wasFade = fade, k = w / VW;
+        Themes.Theme wasPrevious = previous;
+        trying = id; previous = null; fade = 1; mx = my = -999;
+        Ui.pixelScale *= k;
+        Config c = Config.get;
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(k, k);
+        Ui.fill(g, 0, 0, VW, VH, 30, 0xFF000000 | theme().top());
+        if (c.backdrop) Themes.art(g, id, 0, 4, VW, VH - 8, c.menuOpacity * .6f);
+        sidebar(g);
+        panel(g, 153, 15, 470, 442);
+        panel(g, 635, 15, 184, 442);
+        title(g, theme().name(), 175, 35, 2.6f, 0xFFFFFFFF);
+        for (int i = 0; i < 3; i++) button(g, 175 + i * 148, 110, 136, 50, i == 0 ? "Selected" : "Button", i == 0, () -> {});
+        float yy = 200;
+        for (int i = 0; i < 3; i++) {
+            Ui.fill(g, 175, yy, 420, 8, 4, 0xFF2C1C46);
+            Ui.fill(g, 175, yy, 300 - i * 80, 8, 4, accent());
+            Ui.fill(g, 465 - i * 80, yy - 6, 20, 20, 10, 0xFFFFFFFF);
+            yy += 50;
+        }
+        Themes.corners(g, theme(), VW, VH, 1);
+        Themes.particles(g, theme(), VW, VH);
+        g.pose().popMatrix();
+        while (hits.size() > hitCount) hits.remove(hits.size() - 1);
+        while (sliders.size() > sliderCount) sliders.remove(sliders.size() - 1);
+        trying = was; previous = wasPrevious; fade = wasFade; mx = wasX; my = wasY; Ui.pixelScale = wasPixel;
     }
 
     private void apply(int id) {
+        trying = -1;
         previousId = current();
         previous = theme();
         fade = 0;
@@ -947,7 +1082,7 @@ public class SkiesScreen extends Screen {
         Sounds.ui(Sounds.CLOSE);
     }
     @Override
-    public void removed() { Config.save(); }
+    public void removed() { trying = -1; Config.save(); }
     @Override
     public boolean isPauseScreen() { return false; }
 }

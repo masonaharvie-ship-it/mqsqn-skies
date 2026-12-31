@@ -88,8 +88,16 @@ final class Ui {
 
     private static Font font() { return Minecraft.getInstance().font; }
     private static Component ui(String s) { return Component.literal(s).withStyle(TEXT); }
-    static int width(String s) { return font().width(ui(s)); }
-    static void text(GuiGraphics g, String s, float x, float y, int color) { g.drawString(font(), ui(s), (int) x, (int) y, color, true); }
+    static int width(String s) { return Text.ready() ? (int) Math.ceil(Text.width(s)) : font().width(ui(s)); }
+    /** Set while something is zooming, so text textures are not rebuilt for every in-between size. */
+    static boolean moving;
+    static void text(GuiGraphics g, String s, float x, float y, int color) {
+        if (!moving && Text.ready()) { Text.draw(g, s, x, y, color); return; }
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.drawString(font(), ui(s), 0, 0, color, false);
+        g.pose().popMatrix();
+    }
     static void centered(GuiGraphics g, String s, float cx, float y, int color) { text(g, s, cx - width(s) / 2f, y, color); }
 
     static void logo(GuiGraphics g, String s, float cx, float y, int color, int glow) {

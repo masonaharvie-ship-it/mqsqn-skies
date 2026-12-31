@@ -30,7 +30,7 @@ final class NowPlaying {
             controls = true, remaining = true, cropArt = true;
         public int style = 0, anchor = 0, anim = 0, font = 1, borderColor = 8, barColor = 0;
         public float x = .5f, y = .1f, width = 250, height = 90, scale = 1, opacity = .5f, frost = .4f, radius = 16,
-            border = 1, glow = .7f, titleSize = 1.15f, artistSize = 1, artSize = 72, bar = 3,
+            border = 1, glow = .35f, titleSize = 1.15f, artistSize = 1, artSize = 72, bar = 3,
             duration = .5f, speed = 1, intensity = 1;
     }
 
@@ -44,7 +44,7 @@ final class NowPlaying {
         c.frost = new float[] {.4f, 0, .1f, .2f, .2f, .5f}[s];
         c.radius = new float[] {16, 8, 14, 18, 8, 20}[s];
         c.border = new float[] {1, 0, 1.8f, .5f, .7f, .8f}[s];
-        c.glow = new float[] {.7f, 0, 1, 0, .2f, .5f}[s];
+        c.glow = new float[] {.35f, 0, 1, 0, .2f, .5f}[s];
         c.titleSize = new float[] {1.15f, 1, 1.15f, 1.15f, 1, 1.45f}[s];
         c.artistSize = new float[] {1, .9f, 1, 1, .9f, 1.1f}[s];
         c.bar = new float[] {3, 2, 3, 3, 2, 3}[s];
@@ -78,8 +78,14 @@ final class NowPlaying {
         float target = c.enabled && t != null ? 1 : 0;
         float step = dt / Math.max(.05f, c.duration / Math.max(.1f, c.speed));
         shown = target > shown ? Math.min(target, shown + step) : Math.max(target, shown - step);
-        if (shown <= 0 || last == null || mc.options.hideGui || mc.screen instanceof SkiesScreen) return;
+        if (shown <= 0 || last == null || mc.options.hideGui || mc.screen instanceof SkiesScreen || mc.screen instanceof CardPlaceScreen) return;
 
+        float[] p = position(g, c);
+        animated(g, c, p[0], p[1], c.scale, shown);
+    }
+
+    /** {x, y, width, height} on screen, always inside it. */
+    private static float[] position(GuiGraphics g, Card c) {
         float w = c.width * c.scale, h = height(c) * c.scale, sw = g.guiWidth(), sh = g.guiHeight();
         float x, y;
         if (c.anchor == 8) { x = c.x * (sw - w); y = c.y * (sh - h); }
@@ -88,7 +94,27 @@ final class NowPlaying {
             x = col == 0 ? 10 : col == 1 ? (sw - w) / 2 : sw - w - 10;
             y = row == 0 ? 10 : row == 1 ? (sh - h) / 2 : sh - h - 10;
         }
-        animated(g, c, x, y, c.scale, shown);
+        return new float[] {Math.max(0, Math.min(sw - w, x)), Math.max(0, Math.min(sh - h, y)), w, h};
+    }
+
+    /** Draws the card for the placement screen, with a sample song if nothing is playing. */
+    static float[] place(GuiGraphics g) {
+        Card c = Config.get.card;
+        follow(Media.track);
+        if (last == null) {
+            last = new Media.Track("Song title", "Artist", "Album", 42, 180, false, System.nanoTime());
+            title = last.title(); artist = last.artist(); album = last.album(); key = last.key();
+        }
+        float[] p = position(g, c);
+        float old = Ui.pixelScale;
+        Ui.pixelScale = old * c.scale;
+        g.pose().pushMatrix();
+        g.pose().translate(p[0], p[1]);
+        g.pose().scale(c.scale, c.scale);
+        card(g, c, 1);
+        g.pose().popMatrix();
+        Ui.pixelScale = old;
+        return p;
     }
 
     private static void animated(GuiGraphics g, Card c, float x, float y, float scale, float v) {
@@ -120,7 +146,9 @@ final class NowPlaying {
             for (int i = -1; i <= 1; i += 2)
                 for (int j = -1; j <= 1; j += 2)
                     Ui.fill(g, i * away * 9 * k, j * away * 6 * k, w, h, c.radius, tint(0x2A1650, a * .2f));
+        Ui.moving = v < 1;
         card(g, c, a);
+        Ui.moving = false;
         g.pose().popMatrix();
     }
 
@@ -216,17 +244,21 @@ final class NowPlaying {
         return c.font == 0 ? comp : comp.withStyle(Style.EMPTY.withFont(new FontDescription.Resource(Identifier.fromNamespaceAndPath("mqsqnskies", "ui"))));
     }
 
+    private static float textWidth(Card c, String s) {
+        return c.font == 0 ? Minecraft.getInstance().font.width(s) : Ui.width(s);
+    }
+
     private static void text(GuiGraphics g, Card c, String s, float x, float y, float size, float max, int color) {
         if ((color >>> 24) < 8) return;
-        var font = Minecraft.getInstance().font;
-        if (font.width(styled(c, s)) * size > max) {
-            while (!s.isEmpty() && font.width(styled(c, s + "...")) * size > max) s = s.substring(0, s.length() - 1);
+        if (textWidth(c, s) * size > max) {
+            while (!s.isEmpty() && textWidth(c, s + "...") * size > max) s = s.substring(0, s.length() - 1);
             s += "...";
         }
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(size, size);
-        g.drawString(font, styled(c, s), 0, 0, color, false);
+        if (c.font == 0) g.drawString(Minecraft.getInstance().font, styled(c, s), 0, 0, color, false);
+        else Ui.text(g, s, 0, 0, color);
         g.pose().popMatrix();
     }
 
@@ -239,11 +271,9 @@ final class NowPlaying {
     private static void card(GuiGraphics g, Card c, float a) {
         float w = c.width, h = height(c), r = c.radius;
         int edge = Lyrics.COLORS[c.borderColor];
-        if (c.style == 3) // drop shadow
-            for (int i = 3; i >= 1; i--) Ui.fill(g, i, i * 3, w, h, r + i, tint(0x000000, a * .14f));
-        if (c.glow > 0) {
+        if (c.glow > 0) { // ambient light only, no drop shadow
             float pulse = c.style == 2 ? .8f + .2f * (float) Math.sin(System.nanoTime() / 4.0e8) : 1;
-            Ui.glow(g, 0, 0, w, h, r, tint(edge, a * c.glow * pulse));
+            Ui.glow(g, 0, 0, w, h, r, tint(edge, a * c.glow * pulse * (c.style == 2 ? 1 : .55f)));
         }
         Ui.fill(g, 0, 0, w, h, r, tint(c.style == 2 ? 0x0B0618 : 0x1A1240, a * c.opacity));
         if (c.frost > 0) { // milky layers stand in for background blur
@@ -293,7 +323,7 @@ final class NowPlaying {
             text(g, c, time(pos), tx, y, .75f, 60, tint(0xE8DCFF, a));
             if (dur > 0) {
                 String end = c.remaining ? "-" + time(dur - pos) : time(dur);
-                float ew = Minecraft.getInstance().font.width(styled(c, end)) * .75f;
+                float ew = textWidth(c, end) * .75f;
                 text(g, c, end, tx + tw - ew, y, .75f, 60, tint(0xE8DCFF, a));
             }
             y += 9;

@@ -11,21 +11,16 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** Synced lyrics from LRCLIB (free, no key). */
 final class Lrc {
-    record Line(double time, String text) {}
-    record Song(List<Line> lines, String status, long fetched) {}
+    record Song(List<LrcText.Line> lines, String status, long fetched) {}
 
     private static final Map<String, Song> CACHE = new ConcurrentHashMap<>();
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
-    private static final Pattern STAMP = Pattern.compile("\\[(\\d+):(\\d+(?:\\.\\d+)?)]");
 
     static Song get(Media.Track t) {
         String key = t.key() + "\u0000" + Math.round(t.duration());
@@ -51,7 +46,7 @@ final class Lrc {
     private static Song fetch(Media.Track t) {
         try {
             String best = null;
-            double bestDiff = 8; // seconds; further off is probably a different recording
+            double bestDiff = 4; // seconds; further off is probably a different recording
             boolean plain = false;
             for (String title : new String[] {t.title(), clean(t.title())}) {
                 HttpRequest req = HttpRequest.newBuilder(URI.create("https://lrclib.net/api/search?track_name=" + enc(title)
@@ -63,12 +58,14 @@ final class Lrc {
                 for (JsonElement el : all) {
                     JsonObject o = el.getAsJsonObject();
                     String synced = str(o, "syncedLyrics");
+                    String foundTitle = str(o, "trackName"), foundArtist = str(o, "artistName");
+                    if (!LrcText.matches(t.title(), t.artist(), foundTitle, foundArtist)) continue; // never another song's words
                     if (synced == null) { plain |= str(o, "plainLyrics") != null; continue; }
                     double d = o.has("duration") && !o.get("duration").isJsonNull() ? o.get("duration").getAsDouble() : 0;
                     double diff = t.duration() > 0 ? Math.abs(d - t.duration()) : 0;
                     if (diff < bestDiff) { bestDiff = diff; best = synced; }
                 }
-                if (best != null) return new Song(parse(best), "Synced lyrics found", System.currentTimeMillis());
+                if (best != null) return new Song(LrcText.parse(best), "Synced lyrics found", System.currentTimeMillis());
             }
             return new Song(List.of(), plain ? "Only unsynced lyrics exist for this song" : "No synced lyrics for this song", System.currentTimeMillis());
         } catch (Exception e) {
@@ -79,22 +76,5 @@ final class Lrc {
 
     private static String str(JsonObject o, String key) {
         return o.has(key) && !o.get(key).isJsonNull() && !o.get(key).getAsString().isBlank() ? o.get(key).getAsString() : null;
-    }
-
-    static List<Line> parse(String lrc) {
-        List<Line> out = new ArrayList<>();
-        for (String raw : lrc.split("\\R")) {
-            Matcher m = STAMP.matcher(raw);
-            List<Double> times = new ArrayList<>();
-            int end = 0;
-            while (m.find() && m.start() == end) {
-                times.add(Integer.parseInt(m.group(1)) * 60 + Double.parseDouble(m.group(2)));
-                end = m.end();
-            }
-            String text = raw.substring(end).replaceAll("<\\d+:[\\d.]+>", "").strip();
-            for (double time : times) out.add(new Line(time, text));
-        }
-        out.sort(java.util.Comparator.comparingDouble(Line::time));
-        return out;
     }
 }
