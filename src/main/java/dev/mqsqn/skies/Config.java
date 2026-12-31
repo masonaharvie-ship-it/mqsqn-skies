@@ -32,6 +32,7 @@ public final class Config {
     public boolean themeParticles = true, seasonal;
     public float pDensity = .7f, pSpeed = 1, pSize = 1, pOpacity = .85f, pIntensity = 1;
     public Set<Integer> themeFavorites = new HashSet<>();
+    public Lyrics.Settings lyrics = new Lyrics.Settings();
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mqsqnskies.json");

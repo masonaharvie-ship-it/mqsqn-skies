@@ -17,6 +17,7 @@ public class SkiesClient implements ClientModInitializer {
         KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.mqsqnskies.open",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            Media.setRunning(Config.get.lyrics.enabled && !Config.get.lyrics.sample);
             while (open.consumeClick()) if (mc.screen == null) mc.setScreen(new SkiesScreen());
         });
         Ui.init();

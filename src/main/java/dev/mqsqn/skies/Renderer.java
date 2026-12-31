@@ -45,6 +45,7 @@ public final class Renderer {
             sky(ctx.matrices().last(), buffers.getBuffer(SKY), c, time);
             buffers.endBatch(SKY);
         }
+        LyricsSky.render(ctx.matrices().last().pose(), buffers);
         if (c.particles && c.master > 0 && !c.active.isEmpty()) {
             particles(ctx.matrices().last(), buffers.getBuffer(PARTICLE), c, ctx.worldState().cameraRenderState.pos, time);
             buffers.endBatch(PARTICLE);

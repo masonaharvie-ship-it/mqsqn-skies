@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 public class SkiesScreen extends Screen {
     // Layout is the 1672x941 reference at half size, scaled to fit any window.
     private static final float VW = 836, VH = 470;
-    private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "About"};
+    private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "Spotify Lyrics", "About"};
     private static final String[] DIRECTIONS = {"Natural", "Down", "Up", "Left", "Right"};
     private static final String[] SKY_TEXT = {
         "The normal Minecraft sky.", "A warm sun sinking through drifting cloud.", "A deep blue night full of twinkling stars.",
@@ -124,7 +124,7 @@ public class SkiesScreen extends Screen {
     private float fade = 1;
     private boolean minimized;
     private static final int LAVENDER = 0xFFC9A8F5, BRIGHT = 0xFFFFE8FF;
-    private static final String[] ICONS = {"skies", "particles", "themes", "sounds", "payments", "settings", "about"};
+    private static final String[] ICONS = {"skies", "particles", "themes", "sounds", "payments", "settings", "sounds", "about"};
 
     public SkiesScreen() {
         super(Component.literal("MQSQN'S SKIES"));
@@ -187,18 +187,18 @@ public class SkiesScreen extends Screen {
         Art.sprite(g, "blossom", 96, 30, 104, 13, t * .2f, 1, 0xFFFF9BE0);
         Art.sprite(g, "blossom", 96, 133, 62, 10, -t * .2f, 1, 0xFFFF9BE0);
 
-        float marker = ease("marker", 118 + tab * 36);
-        frame(g, "marker", 25, marker, 110, 30, true);
+        float marker = ease("marker", 118 + tab * 32);
+        frame(g, "marker", 25, marker, 110, 27, true);
         for (int i = 0; i < TABS.length; i++) {
             final int n = i;
-            float y = 118 + i * 36;
-            boolean over = mx >= 25 && mx < 135 && my >= y && my < y + 30;
-            if (tab != i && over) frame(g, "tab" + i, 25, y, 110, 30, false);
+            float y = 118 + i * 32;
+            boolean over = mx >= 25 && mx < 135 && my >= y && my < y + 27;
+            if (tab != i && over) frame(g, "tab" + i, 25, y, 110, 27, false);
             float lit = ease("tabc" + i, tab == i || over ? 1 : 0);
             int color = 0xFF000000 | Themes.mix(LAVENDER, BRIGHT, lit);
-            Art.icon(g, ICONS[i], 40 + lit, y + 15, 15, color);
-            Ui.text(g, TABS[i], 55 + lit * 2, y + 11, color);
-            hits.add(new Hit(25, y, 110, 30, () -> {
+            Art.icon(g, ICONS[i], 40 + lit, y + 13.5f, 14, color);
+            Ui.text(g, TABS[i], 55 + lit * 2, y + 9, color);
+            hits.add(new Hit(25, y, 110, 27, () -> {
                 if (tab != n) { tab = n; scroll = 0; category = 0; page = 0; query = ""; editing = false; slide = 0; Sounds.ui(Sounds.TAB); }
             }));
         }
@@ -239,6 +239,10 @@ public class SkiesScreen extends Screen {
 
     private float slider(GuiGraphics g, float x, float y, float w, String label, float value, float min, float max, Consumer<Float> set) {
         String shown = max <= 1.6f ? Math.round(value * 100) + "%" : String.format("%.1fx", value);
+        return slider(g, x, y, w, label, shown, value, min, max, set);
+    }
+
+    private float slider(GuiGraphics g, float x, float y, float w, String label, String shown, float value, float min, float max, Consumer<Float> set) {
         Ui.text(g, label, x, y, 0xFFD9C2FF);
         Ui.text(g, shown, x + w - Ui.width(shown), y, 0xFFFFFFFF);
         String key = tab + label + x + y;
@@ -308,6 +312,7 @@ public class SkiesScreen extends Screen {
             if (tab == 3) sounds(g);
             else if (tab == 4) payments(g);
             else if (tab == 5) settings(g);
+            else if (tab == 6) lyrics(g);
             else about(g);
         }
         // fades new sections in
@@ -345,8 +350,113 @@ public class SkiesScreen extends Screen {
 
     private void about(GuiGraphics g) {
         Art.draw(g, "logo", 480, 240, 386, 40, 200, 100, 0xFFFFFFFF);
-        String[] about = {"Procedural skies and particles for Minecraft.", "Version 0.7.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+        String[] about = {"Procedural skies and particles for Minecraft.", "Version 0.8.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
         for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFD9C2FF);
+    }
+
+    private static final String[] LYRIC_PAGES = {"Main", "Modes", "Motion", "Layout", "Look", "Presets"};
+    private int lyricPage;
+
+    private void flag(GuiGraphics g, float x, float y, String label, boolean on, Runnable run) {
+        button(g, x, y, 300, 26, label + ": " + (on ? "ON" : "OFF"), on, run);
+    }
+    private float amount(GuiGraphics g, float x, float y, String label, float v, float min, float max, String unit, Consumer<Float> set) {
+        String shown = unit.equals("%") ? Math.round(v * 100) + "%" : String.format("%.1f%s", v, unit);
+        return slider(g, x, y, 300, label, shown, v, min, max, set) + 6;
+    }
+
+    private void lyrics(GuiGraphics g) {
+        Lyrics.Settings s = Config.get.lyrics;
+        Lyrics.Look l = s.look;
+        Ui.text(g, "Spotify Lyrics", 172, 30, 0xFFFFFFFF);
+        for (int i = 0; i < LYRIC_PAGES.length; i++) {
+            final int k = i;
+            button(g, 172 + i * 106, 48, 100, 24, LYRIC_PAGES[i], lyricPage == i, () -> lyricPage = k);
+        }
+        float a = 172, b = 500, y = 90, z = 90;
+        switch (lyricPage) {
+            case 0 -> {
+                flag(g, a, 90, "Sky lyrics", s.enabled, () -> s.enabled = !s.enabled);
+                flag(g, a, 124, "Censor Profanity", s.censor, () -> s.censor = !s.censor);
+                flag(g, a, 158, "Always exactly ***", s.threeStars, () -> s.threeStars = !s.threeStars);
+                flag(g, a, 192, "Preview with sample words", s.sample, () -> s.sample = !s.sample);
+                amount(g, a, 232, "Lyric timing (+ is earlier)", s.offset, -5, 5, "s", v -> s.offset = Math.round(v * 10) / 10f);
+                Media.Track t = Media.track;
+                wrap(g, !s.enabled ? "Turn on, then play music in the Spotify desktop app." : s.sample ? "Showing sample words. Close the menu to see them." : Media.status, b, 94, 300);
+                if (s.enabled && !s.sample && t != null) {
+                    String name = t.title() + " - " + t.artist();
+                    wrap(g, s.censor ? Profanity.censor(name, s.threeStars) : name, b, 128, 300);
+                    wrap(g, Lrc.get(t).status(), b, 162, 300);
+                }
+                wrap(g, "Lyrics come from LRCLIB (free, no account). Song title and artist are sent there to find them.", b, 210, 300);
+            }
+            case 1 -> {
+                for (int i = 0; i < Lyrics.MODES.length; i++) {
+                    final int k = i;
+                    button(g, a + (i % 4) * 160, 82 + (i / 4) * 36, 154, 30, Lyrics.MODES[i], l.mode == i, () -> l.mode = k);
+                }
+                flag(g, a, 376, "Random mode every line", l.randomMode, () -> l.randomMode = !l.randomMode);
+                flag(g, b, 376, "Chaos Mix: calm only", l.calm, () -> l.calm = !l.calm);
+                amount(g, a, 412, "Chaos Mix: animation types", l.chaosTypes, 2, 10, "", v -> l.chaosTypes = Math.round(v));
+            }
+            case 2 -> {
+                y = amount(g, a, y, "Movement speed", l.speed, .2f, 3, "x", v -> l.speed = v);
+                y = amount(g, a, y, "Word spawn frequency", l.spawn, .5f, 3, "x", v -> l.spawn = v);
+                y = amount(g, a, y, "Randomness intensity", l.randomness, 0, 1, "%", v -> l.randomness = v);
+                y = amount(g, a, y, "Word rotation", l.rotation, 0, 45, " deg", v -> l.rotation = v);
+                flag(g, a, y, "Randomize speeds", l.randomSpeeds, () -> l.randomSpeeds = !l.randomSpeeds);
+                z = amount(g, b, z, "Fade in", l.fadeIn, 0, 2, "s", v -> l.fadeIn = v);
+                z = amount(g, b, z, "Fade out", l.fadeOut, 0, 2, "s", v -> l.fadeOut = v);
+                z = amount(g, b, z, "Trail length", l.trail, 0, 1, "%", v -> l.trail = v);
+                z = amount(g, b, z, "Simulated depth", l.depth, 0, 1, "%", v -> l.depth = v);
+                button(g, b, z, 300, 26, "Direction: " + Lyrics.DIRECTIONS[l.direction], false, () -> l.direction = (l.direction + 1) % 5);
+            }
+            case 3 -> {
+                y = amount(g, a, y, "Scatter amount", l.scatter, 0, 1, "%", v -> l.scatter = v);
+                y = amount(g, a, y, "Maximum visible words", l.maxWords, 1, 20, "", v -> l.maxWords = Math.round(v));
+                y = amount(g, a, y, "Minimum distance", l.minDist, 0, 8, " deg", v -> l.minDist = v);
+                y = amount(g, a, y, "Maximum distance", l.maxDist, 5, 60, " deg", v -> l.maxDist = v);
+                flag(g, a, y, "New positions every line", s.newPositions, () -> s.newPositions = !s.newPositions);
+                z = amount(g, b, z, "Sky area width", s.width, 30, 180, " deg", v -> s.width = v);
+                z = amount(g, b, z, "Sky area bottom", s.low, 5, 60, " deg", v -> s.low = v);
+                z = amount(g, b, z, "Sky area top", s.high, 15, 80, " deg", v -> s.high = v);
+                z = amount(g, b, z, s.follow ? "Turn from where you look" : "Compass direction", s.yaw, -180, 180, " deg", v -> s.yaw = Math.round(v / 5) * 5);
+                flag(g, b, z, "Follow where you look", s.follow, () -> s.follow = !s.follow);
+            }
+            case 4 -> {
+                button(g, a, y, 300, 26, "Font: " + Lyrics.FONTS[l.font], false, () -> l.font = (l.font + 1) % 3);
+                button(g, a, y + 34, 300, 26, "Color: " + Lyrics.COLOR_NAMES[l.color], false, () -> l.color = (l.color + 1) % Lyrics.COLORS.length);
+                Ui.fill(g, a + 12, y + 40, 14, 14, 7, 0xFF000000 | Lyrics.COLORS[l.color]);
+                flag(g, a, y + 68, "Randomize colors", l.randomColors, () -> l.randomColors = !l.randomColors);
+                flag(g, a, y + 102, "Randomize word sizes", l.randomSizes, () -> l.randomSizes = !l.randomSizes);
+                z = amount(g, b, z, "Minimum word size", l.minSize, 1, 6, " deg", v -> l.minSize = v);
+                z = amount(g, b, z, "Maximum word size", l.maxSize, 1, 8, " deg", v -> l.maxSize = v);
+                z = amount(g, b, z, "Opacity", l.opacity, 0, 1, "%", v -> l.opacity = v);
+                amount(g, b, z, "Glow intensity", l.glow, 0, 1, "%", v -> l.glow = v);
+            }
+            default -> {
+                List<String> names = new ArrayList<>(Lyrics.BUILT_IN.keySet());
+                for (String n : s.saved.keySet()) if (!names.contains(n)) names.add(n);
+                for (int i = 0; i < Math.min(names.size(), 24); i++) {
+                    String n = names.get(i);
+                    button(g, a + (i % 4) * 160, 90 + (i / 4) * 36, 154, 30, s.saved.containsKey(n) ? n + " *" : n, n.equals(s.preset), () -> Lyrics.load(s, n));
+                }
+                button(g, a, 340, 300, 28, "Save current as new preset", false, () -> {
+                    int i = 1;
+                    while (s.saved.containsKey("My Preset " + i)) i++;
+                    if (names.size() >= 24) return;
+                    s.preset = "My Preset " + i;
+                    s.saved.put(s.preset, Lyrics.copy(l));
+                });
+                button(g, b, 340, 300, 28, "Save changes to " + s.preset, false, () -> s.saved.put(s.preset, Lyrics.copy(l)));
+                button(g, a, 374, 300, 28, (Lyrics.BUILT_IN.containsKey(s.preset) ? "Reset " : "Delete ") + s.preset, false, () -> {
+                    s.saved.remove(s.preset);
+                    if (!Lyrics.BUILT_IN.containsKey(s.preset)) s.preset = "Dreamy";
+                    Lyrics.load(s, s.preset);
+                });
+                wrap(g, "Click a preset to use it. Edit anything on the other pages, then save. * means you saved your own version.", a, 414, 620);
+            }
+        }
     }
 
     private void sounds(GuiGraphics g) {

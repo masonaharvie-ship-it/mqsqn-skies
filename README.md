@@ -34,3 +34,10 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 ## 0.7.0
 - Image-based theme art, layered animated logo, sprite particles, icons, low swoosh sounds
 - Blur slider not included
+
+## 0.8.0 Spotify sky lyrics (not yet built or tested in game)
+- Menu > Spotify Lyrics > Sky lyrics: ON, then play a song in the Spotify desktop app. Works on Free.
+- Windows uses the built-in media session list (read by a hidden PowerShell that the mod starts and stops);
+  macOS asks Spotify through AppleScript (allow the permission prompt). Linux and the web player are not supported.
+- Lyrics: lrclib.net, no key. It times whole lines only, so per-word timing and karaoke are estimates.
+- 32 modes, presets, English profanity censor.
