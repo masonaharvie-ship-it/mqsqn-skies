@@ -24,10 +24,12 @@ public class SkiesClient implements ClientModInitializer {
         KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.mqsqnskies.open",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
         KeyMapping play = media("play", cat), next = media("next", cat), prev = media("previous", cat);
+        Emotes.init(cat);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("mqsqnskies", "target_block"), (g, delta) -> BlockOverlay.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("mqsqnskies", "now_playing"), (g, delta) -> NowPlaying.hud(g));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             Media.setRunning(Config.get.card.enabled || Config.get.lyrics.enabled && !Config.get.lyrics.sample);
-            BlockOverlay.tick();
+            Emotes.tick();
             while (play.consumeClick()) Media.command("play");
             while (next.consumeClick()) Media.command("next");
             while (prev.consumeClick()) Media.command("prev");

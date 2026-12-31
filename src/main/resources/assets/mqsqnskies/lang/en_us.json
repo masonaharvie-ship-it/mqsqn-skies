@@ -3,5 +3,15 @@
  "key.category.mqsqnskies.main": "MQSQN'S SKIES",
  "key.mqsqnskies.play": "Spotify: play / pause",
  "key.mqsqnskies.next": "Spotify: next song",
- "key.mqsqnskies.previous": "Spotify: previous song"
+ "key.mqsqnskies.previous": "Spotify: previous song",
+ "key.mqsqnskies.dance1": "Dance slot 1",
+ "key.mqsqnskies.dance2": "Dance slot 2",
+ "key.mqsqnskies.dance3": "Dance slot 3",
+ "key.mqsqnskies.dance4": "Dance slot 4",
+ "key.mqsqnskies.dance5": "Dance slot 5",
+ "key.mqsqnskies.dance6": "Dance slot 6",
+ "key.mqsqnskies.dance7": "Dance slot 7",
+ "key.mqsqnskies.dance8": "Dance slot 8",
+ "key.mqsqnskies.wheel": "Emote wheel",
+ "key.mqsqnskies.stopdance": "Stop dancing"
 }

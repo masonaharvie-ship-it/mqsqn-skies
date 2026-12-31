@@ -38,6 +38,8 @@ public final class Config {
     public NowPlaying.Card card = new NowPlaying.Card();
     public BlockOverlay.Settings overlay = new BlockOverlay.Settings();
 
+    public Emotes.Settings dances = new Emotes.Settings();
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("mqsqnskies.json");
     public static Config get = load();
@@ -51,6 +53,7 @@ public final class Config {
                 if (c != null) {
                     if (c.sky == 56) c.sky = 7; // removed sky
                     c.favorites.remove(56);
+                    if (c.dances.slots.length != 8) c.dances.slots = java.util.Arrays.copyOf(c.dances.slots, 8);
                     return c;
                 }
             }

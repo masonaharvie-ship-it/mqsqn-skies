@@ -58,3 +58,19 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 ## 1.1.0 (not yet compiled or tested in game)
 - Music card takes its colours from the album art (on by default), and has an optional floating motion
 - New Block Overlays section: 8 glowing outline styles
+
+## 1.2.0 (not yet compiled or tested in game)
+- Block overlay now outlines only the block under the crosshair, within reach, following its real shape.
+  Range scanning, block lists and see-through-walls were removed.
+- Emotes: 28 dances, preview, search, categories, favorites, recent, speed, loop, 8 key slots, emote wheel.
+  Set the keys under Controls. Dances are client-side: other players do not see them.
+- Trending dances are approximations made from written step descriptions, not copied from the videos.
+  Babydoll and Raindance had the least detail and are the loosest.
+- Dance sounds are simple beats, not the songs. Models have no knees or elbows, so bends are approximated.
+
+### Adding a dance
+Put a .json file in config/mqsqnskies_dances/ and restart:
+{"name":"My Dance","category":"Meme","bpm":120,"bounce":1,
+ "poses":{"up":"ra=170,30 la=170,30","side":"hip=2,1 lean=0,0,10"},
+ "steps":"up:1 side:1 ~side:1"}
+Pose keys are described at the top of Dances.java. "~name" mirrors a pose.

@@ -1,3 +1,3 @@
-{"schemaVersion":1,"id":"mqsqnskies","version":"${version}","name":"MQSQN'S SKIES","description":"Procedural skies and particles.","authors":["MQSQN"],"environment":"client",
+{"schemaVersion":1,"id":"mqsqnskies","version":"${version}","name":"MQSQN'S SKIES","description":"Procedural skies and particles.","authors":["MQSQN"],"environment":"client","mixins":["mqsqnskies.mixins.json"],
 "entrypoints":{"client":["dev.mqsqn.skies.SkiesClient"]},
 "depends":{"fabricloader":">=0.18.0","minecraft":"1.21.11","java":">=21","fabric-api":"*"}}
