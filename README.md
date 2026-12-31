@@ -53,3 +53,4 @@ Actions runs the build; download the artifact `mqsqn-skies-jar`. Locally: `gradl
 - Music card: no drop shadow, drag to place, artwork fallback from the iTunes search (song, artist and album are sent)
 - Lyrics: new playback clock, offset presets and diagnostics, 15 fixed-position modes
 - TikTok button. For the official icon, add it as src/main/resources/assets/mqsqnskies/textures/gui/tiktok.png (128x128)
+- Music card: scroll to resize on the placement screen, colour-matched artwork glow with its own page

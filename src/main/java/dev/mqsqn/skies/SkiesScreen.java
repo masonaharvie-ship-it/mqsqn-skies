@@ -135,7 +135,7 @@ public class SkiesScreen extends Screen {
     }
 
     private static int trying = -1; // theme being previewed but not applied
-    private static int current() {
+    static int current() {
         Config c = Config.get;
         if (trying >= 0) return trying;
         if (c.seasonal) {
@@ -386,7 +386,7 @@ public class SkiesScreen extends Screen {
 
     private void about(GuiGraphics g) {
         logo(g, 386, 40, 200, 100);
-        String[] about = {"Procedural skies and particles for Minecraft.", "Version 1.0.0", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
+        String[] about = {"Procedural skies and particles for Minecraft.", "Version 1.0.1", "Minecraft 1.21.11, Fabric", "Made by MQSQN", "Font: Poppins (SIL Open Font License)"};
         for (int i = 0; i < about.length; i++) Ui.centered(g, about[i], 486, 140 + i * 18, 0xFFD9C2FF);
     }
 
@@ -550,7 +550,7 @@ public class SkiesScreen extends Screen {
         }
     }
 
-    private static final String[] CARD_PAGES = {"Card", "Style", "Text", "Parts", "Motion", "Diagnostics"};
+    private static final String[] CARD_PAGES = {"Card", "Style", "Text", "Parts", "Motion", "Art Glow", "Diagnostics"};
     private int cardPage;
 
     private void nowPlaying(GuiGraphics g) {
@@ -558,7 +558,7 @@ public class SkiesScreen extends Screen {
         Ui.text(g, "Now Playing", 172, 30, 0xFFFFFFFF);
         for (int i = 0; i < CARD_PAGES.length; i++) {
             final int k = i;
-            button(g, 172 + i * 106, 48, 100, 24, CARD_PAGES[i], cardPage == i, () -> cardPage = k);
+            button(g, 172 + i * 91, 48, 87, 24, CARD_PAGES[i], cardPage == i, () -> cardPage = k);
         }
         float x = 172, y = 86;
         switch (cardPage) {
@@ -571,8 +571,9 @@ public class SkiesScreen extends Screen {
                 y = amount(g, x, y, "Custom Y", c.y, 0, 1, "%", v -> { c.y = v; c.anchor = 8; });
                 y = amount(g, x, y, "Width", c.width, 140, 360, " px", v -> c.width = Math.round(v));
                 y = amount(g, x, y, "Height", c.height, 32, 180, " px", v -> c.height = Math.round(v));
-                y = amount(g, x, y, "Overall scale", c.scale, .5f, 2, "x", v -> c.scale = v);
-                amount(g, x, y, "Album artwork size", c.artSize, 20, 160, " px", v -> c.artSize = Math.round(v));
+                y = amount(g, x, y, "Card scale", c.scale, NowPlaying.MIN_SCALE, NowPlaying.MAX_SCALE, "%", v -> c.scale = Math.round(v * 20) / 20f);
+                y = amount(g, x, y, "Album artwork size", c.artSize, 20, 160, " px", v -> c.artSize = Math.round(v));
+                button(g, x, y, 300, 24, "Reset scale (now " + Math.round(c.scale * 100) + "%)", false, () -> c.scale = 1);
             }
             case 1 -> {
                 for (int i = 0; i < NowPlaying.STYLES.length; i++) {
@@ -608,6 +609,24 @@ public class SkiesScreen extends Screen {
                 y = amount(g, x, y + 160, "Duration", c.duration, .1f, 2, "s", v -> c.duration = v);
                 y = amount(g, x, y, "Speed", c.speed, .25f, 3, "x", v -> c.speed = v);
                 amount(g, x, y, "Intensity", c.intensity, 0, 2, "x", v -> c.intensity = v);
+            }
+            case 5 -> {
+                button(g, x, y, 300, 26, "Glow color: " + NowPlaying.GLOW_MODES[c.artGlowMode], false,
+                    () -> c.artGlowMode = (c.artGlowMode + 1) % NowPlaying.GLOW_MODES.length);
+                flag(g, x, y + 30, "Animated glow", c.artGlowAnim, () -> c.artGlowAnim = !c.artGlowAnim);
+                y = amount(g, x, y + 66, "Glow intensity", c.artGlow, 0, 2, "%", v -> c.artGlow = v);
+                y = amount(g, x, y, "Glow radius", c.artGlowRadius, 1, 30, " px", v -> c.artGlowRadius = v);
+                y = amount(g, x, y, "Glow opacity", c.artGlowOpacity, 0, 1, "%", v -> c.artGlowOpacity = v);
+                if (c.artGlowMode == 2) {
+                    String[] names = {"Custom red", "Custom green", "Custom blue"};
+                    for (int i = 0; i < 3; i++) {
+                        final int shift = 16 - i * 8;
+                        int value = c.artGlowColor >> shift & 255;
+                        y = slider(g, x, y, 260, names[i], "" + value, value, 0, 255,
+                            v -> c.artGlowColor = c.artGlowColor & ~(255 << shift) | Math.round(v) << shift) + 6;
+                    }
+                    Ui.fill(g, x + 272, y - 78, 28, 62, 6, 0xFF000000 | c.artGlowColor);
+                }
             }
             default -> {
                 diagnostics(g);

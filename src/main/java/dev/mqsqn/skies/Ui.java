@@ -72,6 +72,11 @@ final class Ui {
         shape(g, x - s, y - s, w + 2 * s, h + 2 * s, radius, -s, color);
     }
 
+    /** Glow of a chosen width around a rounded rectangle, computed per screen pixel. */
+    static void halo(GuiGraphics g, float x, float y, float w, float h, float radius, float spread, int color) {
+        if (spread > 0) shape(g, x - spread, y - spread, w + 2 * spread, h + 2 * spread, radius, -spread, color);
+    }
+
     static void sky(GuiGraphics g, float x, float y, float w, float h, int sky, Config.SkyOpts o, float brightness) {
         float time = (float) ((System.nanoTime() / 1.0e9) % 3600.0) * o.speed * (o.reverse ? -1 : 1);
         float v = sky + Math.min(o.opacity, 1f) * .9f;

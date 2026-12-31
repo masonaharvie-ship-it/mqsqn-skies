@@ -24,6 +24,8 @@ final class NowPlaying {
     static final String[] ANIMS = {"Smooth Fade", "Slide Left", "Slide Right", "Slide Up", "Zoom In", "Float In", "Blur Reveal", "Bounce In", "Glitch In", "Smooth Scale"};
     static final String[] ANCHORS = {"Top left", "Top", "Top right", "Left", "Right", "Bottom left", "Bottom", "Bottom right", "Custom"};
     static final String[] FONTS = {"Minecraft", "Poppins"};
+    static final String[] GLOW_MODES = {"Automatic", "Theme", "Custom", "Rainbow", "Off"};
+    static final float MIN_SCALE = .5f, MAX_SCALE = 2.5f;
 
     static final class Card {
         public boolean enabled, art = true, title = true, artist = true, album, icon = true, progress = true,
@@ -31,7 +33,10 @@ final class NowPlaying {
         public int style = 0, anchor = 0, anim = 0, font = 1, borderColor = 8, barColor = 0;
         public float x = .5f, y = .1f, width = 250, height = 90, scale = 1, opacity = .5f, frost = .4f, radius = 16,
             border = 1, glow = .35f, titleSize = 1.15f, artistSize = 1, artSize = 72, bar = 3,
-            duration = .5f, speed = 1, intensity = 1;
+            duration = .5f, speed = 1, intensity = 1,
+            artGlow = 1, artGlowRadius = 9, artGlowOpacity = .8f;
+        public int artGlowMode = 0, artGlowColor = 0xB06CFF;
+        public boolean artGlowAnim = true;
     }
 
     /** Styles are starting points: they set the sliders, which stay editable. */
@@ -63,6 +68,10 @@ final class NowPlaying {
     private static String coverFor = "", oldCoverKey = "", baked = "";
     private static long coverAt;
     private static int textureCount;
+    private static int coverColor = 0xC9A8F5, bakedVersion = -1;
+    private static String wanted = "";
+    private static long wantedSince, glowAt = System.nanoTime();
+    private static final float[] glowNow = {201, 168, 245};
     private static Identifier userLogo;
     private static boolean logoChecked;
 
@@ -175,9 +184,13 @@ final class NowPlaying {
             album = censor ? Profanity.censor(t.album(), three) : t.album();
         }
         Card c = Config.get.card;
-        String want = Media.artVersion + " " + c.cropArt + " " + Math.round(c.radius) + " " + Math.round(c.artSize);
-        if (Media.art != null && !want.equals(baked)) {
+        int px = artPixels(c);
+        String want = Media.artVersion + " " + c.cropArt + " " + Math.round(c.radius) + " " + px;
+        if (!want.equals(wanted)) { wanted = want; wantedSince = System.currentTimeMillis(); }
+        if (Media.art != null && !want.equals(baked)
+                && (Media.artVersion != bakedVersion || System.currentTimeMillis() - wantedSince > 200)) {
             baked = want;
+            bakedVersion = Media.artVersion;
             Identifier next = bake(Media.art, c);
             if (next != null) {
                 if (!Media.artKey.equals(coverFor)) {
@@ -203,6 +216,52 @@ final class NowPlaying {
         return id;
     }
 
+    /** Artwork size in screen pixels, so the texture is drawn close to one to one. */
+    private static int artPixels(Card c) {
+        float gui = (float) Minecraft.getInstance().getWindow().getGuiScale();
+        return Math.max(32, Math.min(1024, Math.round(Math.min(c.artSize, height(c) - 8) * c.scale * gui)));
+    }
+
+    /** Corner radius as a fraction of the artwork's width. */
+    private static float corner(Card c) { return Math.min(.5f, c.radius * .65f / Math.max(8, c.artSize)); }
+
+    /** High quality resize: halve repeatedly, then one bicubic step. */
+    private static BufferedImage scaled(BufferedImage src, int size) {
+        BufferedImage img = src;
+        int w = src.getWidth();
+        while (w / 2 >= size) { w /= 2; img = draw(img, w, RenderingHints.VALUE_INTERPOLATION_BILINEAR); }
+        return draw(img, size, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+    }
+
+    private static BufferedImage draw(BufferedImage src, int size, Object hint) {
+        BufferedImage out = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
+        var gfx = out.createGraphics();
+        gfx.setRenderingHint(RenderingHints.KEY_INTERPOLATION, hint);
+        gfx.drawImage(src, 0, 0, size, size, null);
+        gfx.dispose();
+        return out;
+    }
+
+    private static void artGlow(GuiGraphics g, Card c, float x, float y, float size, float a) {
+        if (c.artGlowMode == 4) return;
+        int target = switch (c.artGlowMode) {
+            case 1 -> Themes.ALL[SkiesScreen.current()].accent();
+            case 2 -> c.artGlowColor;
+            case 3 -> java.awt.Color.HSBtoRGB((float) ((System.nanoTime() / 1.0e9) % 10) / 10, .7f, 1) & 0xFFFFFF;
+            // until this song's cover is here, use the theme rather than the last album's colour
+            default -> coverFor.equals(key) ? coverColor : Themes.ALL[SkiesScreen.current()].accent();
+        };
+        long now = System.nanoTime();
+        float k = 1 - (float) Math.exp(-Math.min(.1, (now - glowAt) / 1.0e9) * 5);
+        glowAt = now;
+        for (int i = 0; i < 3; i++) glowNow[i] += ((target >> (16 - i * 8) & 255) - glowNow[i]) * k;
+        int rgb = Math.round(glowNow[0]) << 16 | Math.round(glowNow[1]) << 8 | Math.round(glowNow[2]);
+        float pulse = c.artGlowAnim ? .85f + .15f * (float) Math.sin(now / 6.0e8) : 1;
+        float strength = a * c.artGlowOpacity * c.artGlow * pulse, round = corner(c) * size;
+        Ui.halo(g, x, y, size, size, round, c.artGlowRadius, tint(rgb, strength));
+        if (c.artGlow > 1) Ui.halo(g, x, y, size, size, round, c.artGlowRadius * .5f, tint(rgb, strength - a * c.artGlowOpacity));
+    }
+
     private static Identifier bake(byte[] bytes, Card c) {
         try {
             BufferedImage src = ImageIO.read(new ByteArrayInputStream(bytes));
@@ -210,17 +269,21 @@ final class NowPlaying {
             int sx = 0, sw = src.getWidth(), sh = src.getHeight();
             // Spotify's Windows thumbnail frames the cover with a branded strip
             if (c.cropArt && sw == 300 && sh == 300) { sx = 33; sw = 234; sh = 234; }
-            BufferedImage out = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
-            var gfx = out.createGraphics();
-            gfx.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            gfx.drawImage(src, 0, 0, 256, 256, sx, 0, sx + sw, sh, null);
-            gfx.dispose();
-            float r = Math.min(128, c.radius * .65f * 256 / Math.max(8, c.artSize));
-            for (int y = 0; y < 256; y++)
-                for (int x = 0; x < 256; x++) {
-                    float qx = Math.max(0, Math.max(r - x - .5f, x + .5f - (256 - r)));
-                    float qy = Math.max(0, Math.max(r - y - .5f, y + .5f - (256 - r)));
-                    if (qx * qx + qy * qy > r * r) out.setRGB(x, y, 0);
+            int size = artPixels(c);
+            BufferedImage cut = src.getSubimage(sx, 0, Math.min(sw, src.getWidth() - sx), Math.min(sh, src.getHeight()));
+            int[] sample = new int[48 * 48];
+            scaled(cut, 48).getRGB(0, 0, 48, 48, sample, 0, 48);
+            coverColor = ArtColor.pick(sample);
+            BufferedImage out = scaled(cut, size);
+            float r = corner(c) * size;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++) {
+                    float qx = Math.max(0, Math.max(r - x - .5f, x + .5f - (size - r)));
+                    float qy = Math.max(0, Math.max(r - y - .5f, y + .5f - (size - r)));
+                    if (qx <= 0 || qy <= 0) continue;
+                    float cover = Math.max(0, Math.min(1, r - (float) Math.sqrt(qx * qx + qy * qy) + .5f)); // smooth corner
+                    int argb = out.getRGB(x, y);
+                    out.setRGB(x, y, Math.round((argb >>> 24) * cover) << 24 | (argb & 0xFFFFFF));
                 }
             Identifier id = upload(out, "cover" + (textureCount++));
             Media.artStatus = "loaded " + src.getWidth() + "x" + src.getHeight();
@@ -287,6 +350,7 @@ final class NowPlaying {
         float pad = c.art ? (h - art) / 2 : 10;
         float change = Math.min(1, (System.currentTimeMillis() - changedAt) / 450f);
         if (c.art) {
+            artGlow(g, c, pad, pad, art, a);
             float in = coverFor.equals(key) ? Math.min(1, (System.currentTimeMillis() - coverAt) / 450f) : 0;
             Ui.fill(g, pad, pad, art, art, r * .65f, tint(0x2C1C55, a));
             if (in < 1) Art.icon(g, "sounds", pad + art / 2, pad + art / 2, art * .4f, tint(0xC9A8F5, a * (1 - in)));
