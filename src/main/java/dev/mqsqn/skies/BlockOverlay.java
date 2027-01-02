@@ -180,7 +180,7 @@ final class BlockOverlay {
                         double alpha = w.opacity * in * (.65 + .35 * grazing);
                         int argb = (int) Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24 | (w.color & 0xFFFFFF);
                         out.addVertex(pose, (float) p[0], (float) p[1], (float) p[2])
-                           .setUv(phase * 4 + (float) u, packed * 4 + (float) v).setColor(argb);
+                           .setUv((phase + (axis == 1 && side == 1 ? 1024 : 0)) * 4 + (float) u, packed * 4 + (float) v).setColor(argb);
                     }
                 }
             }

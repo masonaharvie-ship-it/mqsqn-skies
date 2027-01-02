@@ -79,3 +79,8 @@ Pose keys are described at the top of Dances.java. "~name" mirrors a pose.
 - Menu > Block Overlays > Puddle Shine: a water layer with its own toggle, stacking with any outline style.
 - The ripple distorts the water pattern only, not the block texture behind it.
 - New "Corners" outline style.
+
+## Glass menu and Violet Energy (not yet compiled or tested in game)
+- New sidebar, Home/Visuals preview cards, sky settings panel, Enable Stars and Enable Clouds.
+- Settings > Glass menu style turns the neutral look off. No background blur.
+- Block Overlays > Style > Apply Violet Energy look.

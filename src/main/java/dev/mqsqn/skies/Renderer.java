@@ -47,6 +47,10 @@ public final class Renderer {
             sky(ctx.matrices().last(), buffers.getBuffer(SKY), c, time);
             buffers.endBatch(SKY);
         }
+        if (c.stars) {
+            stars(ctx.matrices().last(), buffers.getBuffer(PARTICLE), time);
+            buffers.endBatch(PARTICLE);
+        }
         LyricsSky.render(ctx.matrices().last().pose(), buffers);
         if (c.particles && c.master > 0 && !c.active.isEmpty()) {
             particles(ctx.matrices().last(), buffers.getBuffer(PARTICLE), c, ctx.worldState().cameraRenderState.pos, time);
@@ -77,6 +81,28 @@ public final class Renderer {
     private static int byt(float f) { return Math.round(Math.max(0, Math.min(1, f)) * 255); }
 
     private static float wrap(double x) { return (float) (x - Math.floor(x / BOX) * BOX - BOX / 2); }
+
+    /** A fixed field of softly twinkling stars above the horizon. */
+    private static void stars(PoseStack.Pose pose, VertexConsumer out, float time) {
+        Random rnd = new Random(42);
+        Vector3f pos = new Vector3f(), right = new Vector3f(), up = new Vector3f();
+        for (int i = 0; i < 450; i++) {
+            float angle = rnd.nextFloat() * 6.2832f, h = .08f + rnd.nextFloat() * .92f, k = rnd.nextFloat();
+            float flat = (float) Math.sqrt(1 - h * h);
+            pos.set((float) Math.cos(angle) * flat, h, (float) Math.sin(angle) * flat).mul(45);
+            pos.cross(0, 1, 0, right);
+            if (right.lengthSquared() < 1e-4f) right.set(1, 0, 0);
+            right.normalize();
+            right.cross(pos, up).normalize();
+            float size = .1f + .22f * k * k;
+            right.mul(size); up.mul(size);
+            int col = byt(.65f + .35f * (float) Math.sin(time * (1 + k) + i)) << 24 | 0xF2F4FF;
+            vert(pose, out, pos, right, up, -1, -1, 0, col);
+            vert(pose, out, pos, right, up, 1, -1, 0, col);
+            vert(pose, out, pos, right, up, 1, 1, 0, col);
+            vert(pose, out, pos, right, up, -1, 1, 0, col);
+        }
+    }
 
     // Stateless simulation: each particle is a pure function of (effect, index, time), so nothing to clean up.
     private static void particles(PoseStack.Pose pose, VertexConsumer out, Config c, Vec3 cam, float time) {
