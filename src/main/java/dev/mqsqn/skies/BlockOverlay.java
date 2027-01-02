@@ -40,6 +40,8 @@ final class BlockOverlay {
     /** A glossy water layer on the targeted block. Independent of the outline above. */
     static final class Puddle {
         public boolean enabled, topOnly;
+        public boolean nearby = true, ripple = true;
+        public float radius = 4;
         public int color = 0xCFEAFF;
         public float shine = 1, opacity = .7f, speed = 1, movement = 1, distortion = .5f;
     }
@@ -94,13 +96,18 @@ final class BlockOverlay {
         Puddle water = Config.get.puddle;
         Settings o = Config.get.overlay;
         if (!o.enabled && !water.enabled) { last = null; return; }
+        if (water.enabled) around(pose, buffers, cam, water);
         Target t = target();
         if (t == null) { last = null; return; }
         long now = System.nanoTime();
         if (!t.pos().equals(last)) { last = t.pos(); since = now; }
         float in = o.fade <= 0 ? 1 : Math.min(1, (now - since) / 1.0e9f / o.fade);
         double time = (now / 1.0e9) % 3600.0;
-        if (water.enabled) puddle(pose, buffers, cam, t, water, time, in);
+        if (water.enabled) {
+            VertexConsumer wet = buffers.getBuffer(WATER);
+            puddle(pose, wet, cam, t.pos(), t.state(), water, time, in, water.topOnly, false);
+            buffers.endBatch(WATER);
+        }
         if (!o.enabled) return;
         int base = BlockSets.signature(name(t.state()));
         VertexConsumer out = buffers.getBuffer(TYPE);
@@ -149,21 +156,89 @@ final class BlockOverlay {
         return RenderType.create("mqsqnskies_puddle", RenderSetup.builder(p).createRenderSetup());
     }
 
-    /** Water on every face of the block's shape that is turned towards the camera. */
-    private static void puddle(PoseStack.Pose pose, MultiBufferSource.BufferSource buffers, Vec3 cam, Target t,
-                               Puddle w, double time, float in) {
+    private record Ripple(double x, double y, double z, long start) {}
+    private static final java.util.List<Ripple> RIPPLES = new java.util.ArrayList<>();
+    private static boolean grounded = true;
+    private static double groundY;
+    private static Object world;
+
+    /** Water on the ground around the player, and rings when they jump or land. */
+    private static void around(PoseStack.Pose pose, MultiBufferSource.BufferSource buffers, Vec3 cam, Puddle w) {
         Minecraft mc = Minecraft.getInstance();
-        VertexConsumer out = buffers.getBuffer(WATER);
-        BlockPos b = t.pos();
+        if (mc.level == null || mc.player == null || mc.player.isSpectator()) return;
+        long now = System.nanoTime();
+        if (world != mc.level) { world = mc.level; RIPPLES.clear(); grounded = mc.player.onGround(); }
+        Vec3 feet = mc.player.position();
+        boolean ground = mc.player.onGround();
+        // a jump leaves the ring where the feet were; a landing starts one where they arrive
+        if (w.ripple && ground != grounded && !mc.player.getAbilities().flying && (ground || mc.player.getDeltaMovement().y > 0)) {
+            double y = ground ? feet.y : groundY; // on take-off the feet have already left the floor
+            RIPPLES.add(new Ripple(feet.x, y, feet.z, now));
+        }
+        grounded = ground;
+        if (ground) groundY = feet.y;
+
+        if (w.nearby) {
+            VertexConsumer out = buffers.getBuffer(WATER);
+            double time = (now / 1.0e9) % 3600.0;
+            int r = (int) Math.ceil(w.radius);
+            BlockPos center = BlockPos.containing(feet.x, feet.y - .01, feet.z);
+            for (BlockPos b : BlockPos.betweenClosed(center.offset(-r, -2, -r), center.offset(r, 1, r))) {
+                double dx = b.getX() + .5 - feet.x, dz = b.getZ() + .5 - feet.z;
+                float fade = (float) Math.min(1, w.radius + .5 - Math.sqrt(dx * dx + dz * dz));
+                if (fade <= 0) continue;
+                BlockState state = mc.level.getBlockState(b);
+                if (state.isAir() || state.getShape(mc.level, b).isEmpty()) continue;
+                // only surfaces with open space above them
+                if (!mc.level.getBlockState(b.above()).getCollisionShape(mc.level, b.above()).isEmpty()) continue;
+                puddle(pose, out, cam, b.immutable(), state, w, time, fade * .7f, true, true);
+            }
+            buffers.endBatch(WATER);
+        }
+
+        RIPPLES.removeIf(p -> now - p.start() > 1_200_000_000L);
+        if (!w.ripple || RIPPLES.isEmpty()) return;
+        VertexConsumer out = buffers.getBuffer(TYPE);
+        Settings line = new Settings();
+        line.thickness = 2;
+        line.glow = .9f;
+        line.glowRadius = .09f;
+        for (Ripple p : RIPPLES) {
+            for (int ring = 0; ring < 3; ring++) {
+                float age = (now - p.start()) / 1.0e9f - ring * .15f;
+                if (age < 0 || age > .9f) continue;
+                float k = age / .9f, radius = .25f + 2.6f * (1 - (1 - k) * (1 - k));
+                float alpha = w.opacity * (1 - k) * (1 - ring * .25f);
+                for (int i = 0; i < 48; i++) {
+                    double a = i * Math.PI / 24, c = (i + 1) * Math.PI / 24;
+                    double ax = p.x() + Math.cos(a) * radius, az = p.z() + Math.sin(a) * radius;
+                    // no ring hanging in the air past a ledge
+                    BlockPos under = BlockPos.containing(ax, p.y() - .05, az);
+                    if (mc.level.getBlockState(under).getCollisionShape(mc.level, under).isEmpty()) continue;
+                    edge(out, pose, line, (float) (ax - cam.x), (float) (p.y() + .03 - cam.y), (float) (az - cam.z),
+                         (float) (p.x() + Math.cos(c) * radius - cam.x), (float) (p.y() + .03 - cam.y),
+                         (float) (p.z() + Math.sin(c) * radius - cam.z), w.color, alpha);
+                }
+            }
+        }
+        buffers.endBatch(TYPE);
+    }
+
+    /** Water on the faces of one block's shape that are turned towards the camera. */
+    private static void puddle(PoseStack.Pose pose, VertexConsumer out, Vec3 cam, BlockPos b, BlockState state,
+                               Puddle w, double time, float in, boolean topOnly, boolean open) {
+        Minecraft mc = Minecraft.getInstance();
+        // neighbouring blocks get mirrored patterns so the ground does not look stamped
+        int flip = open ? Math.floorMod(b.getX() * 31 + b.getZ() * 17, 4) : 0;
         // the shader has no uniforms: phase and settings travel in the texture coordinate
         float phase = (float) Math.floor((time * w.speed * .12 % 1.0) * 1024);
         float packed = Math.round(w.shine * 10) + 21 * Math.round(w.movement * 10) + 441 * Math.round(w.distortion * 10);
-        t.state().getShape(mc.level, b, CollisionContext.of(mc.player)).forAllBoxes((ax, ay, az, bx, by, bz) -> {
+        state.getShape(mc.level, b, CollisionContext.of(mc.player)).forAllBoxes((ax, ay, az, bx, by, bz) -> {
             double[] lo = {ax, ay, az}, hi = {bx, by, bz};
             double[] origin = {b.getX() - cam.x, b.getY() - cam.y, b.getZ() - cam.z};
             for (int axis = 0; axis < 3; axis++) {
                 for (int side = 0; side < 2; side++) {
-                    if (w.topOnly && (axis != 1 || side != 1)) continue;
+                    if (topOnly && (axis != 1 || side != 1)) continue;
                     double plane = origin[axis] + (side == 0 ? lo[axis] - .002 : hi[axis] + .002);
                     if (side == 0 ? plane <= 0 : plane >= 0) continue; // facing away
                     int ua = axis == 0 ? 2 : 0, va = axis == 1 ? 2 : 1;
@@ -180,12 +255,12 @@ final class BlockOverlay {
                         double alpha = w.opacity * in * (.65 + .35 * grazing);
                         int argb = (int) Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24 | (w.color & 0xFFFFFF);
                         out.addVertex(pose, (float) p[0], (float) p[1], (float) p[2])
-                           .setUv((phase + (axis == 1 && side == 1 ? 1024 : 0)) * 4 + (float) u, packed * 4 + (float) v).setColor(argb);
+                           .setUv((phase + (axis == 1 && side == 1 ? 1024 : 0) + (open ? 2048 : 0)) * 4 + (float) ((flip & 1) == 0 ? u : 1 - u),
+                                  packed * 4 + (float) ((flip & 2) == 0 ? v : 1 - v)).setColor(argb);
                     }
                 }
             }
         });
-        buffers.endBatch(WATER);
     }
 
     /** Optional block name and distance under the crosshair. */

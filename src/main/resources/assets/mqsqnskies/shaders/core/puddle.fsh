@@ -15,15 +15,16 @@ void main() {
     float code = floor((uv.x + 1.0) / 4.0);
     float settings = floor((uv.y + 1.0) / 4.0);
     vec2 p = vec2(uv.x - code * 4.0, uv.y - settings * 4.0);
-    float top = step(1023.5, code);
+    float open = step(2047.5, code); // ground around the player: no block border
+    float top = step(1023.5, mod(code, 2048.0));
     float t = mod(code, 1024.0) / 1024.0 * 6.2831853; // whole multiples only, so the loop has no jump
     float shine = mod(settings, 21.0) / 10.0;
     float move = mod(floor(settings / 21.0), 21.0) / 10.0;
     float ripple = floor(settings / 441.0) / 10.0;
 
     vec2 edge = min(p, 1.0 - p);
-    float border = exp(-min(edge.x, edge.y) * 22.0);
-    float corner = exp(-length(edge) * 11.0);
+    float border = exp(-min(edge.x, edge.y) * 22.0) * (1.0 - open);
+    float corner = exp(-length(edge) * 11.0) * (1.0 - open);
     vec3 deep = col.rgb * 0.28;
     vec3 light = mix(col.rgb, vec3(1.0), 0.65);
 

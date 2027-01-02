@@ -22,7 +22,7 @@ public class SkiesScreen extends Screen {
     private static final float VW = 836, VH = 470;
     private static final String[] TABS = {"Skies", "Particles", "Themes", "Sounds", "Payment Alerts", "Settings", "Spotify Lyrics", "Now Playing", "About", "Block Overlays", "Emotes", "Home", "Visuals"};
     private static final String[] NAV = {"Home", "Visuals", "Particles", "Block Overlays", "Emotes", "Sounds", "HUD", "Settings", "About"};
-    private static final int[][] GROUPS = {{11}, {12, 0, 2}, {1}, {9}, {10}, {3, 4}, {6, 7}, {5}, {8}}; // tabs under each entry
+    private static final int[][] GROUPS = {{11}, {0, 2}, {1}, {9}, {10}, {3, 4}, {6, 7}, {5}, {8}}; // tabs under each entry
     private static final String[] DIRECTIONS = {"Natural", "Down", "Up", "Left", "Right"};
     private static final String[] SKY_TEXT = {
         "The normal Minecraft sky.", "A warm sun sinking through drifting cloud.", "A deep blue night full of twinkling stars.",
@@ -169,11 +169,22 @@ public class SkiesScreen extends Screen {
 
     private void panel(GuiGraphics g, float x, float y, float w, float h) {
         if (glass()) {
+            if (w < 200) { // side panels: a solid slab edge and deeper shadow
+                float out = x < VW / 2 ? -1 : 1;
+                Ui.halo(g, x + out * 6, y + 12, w, h, 16, 20, alpha(0x000000, .5f));
+                for (int d = 7; d >= 1; d--)
+                    Ui.fill(g, x + out * d * .9f, y + d, w, h, 14, 0xFF000000 | Themes.mix(0x4A5061, 0x0B0D12, d / 7f));
+            }
             float k = Math.max(0, Math.min(1, Config.get.menuOpacity));
             Ui.halo(g, x, y + 5, w, h, 14, 14, alpha(0x000000, .38f));
             Ui.fill(g, x, y, w, h, 14, alpha(0x171A22, .48f + .4f * k));
             g.fillGradient((int) x + 8, (int) y + 1, (int) (x + w) - 8, (int) y + 60, alpha(0xFFFFFF, .09f), alpha(0xFFFFFF, 0));
             Ui.outline(g, x, y, w, h, 14, alpha(0xFFFFFF, .24f));
+            if (w < 200) { // bevel: lit top edge, shaded bottom edge
+                Ui.fill(g, x + 12, y + 1.5f, w - 24, 2, 1, alpha(0xFFFFFF, .55f));
+                Ui.outline(g, x + 3, y + 3, w - 6, h - 6, 11, alpha(0xFFFFFF, .09f));
+                Ui.fill(g, x + 12, y + h - 4, w - 24, 2.5f, 1, alpha(0x000000, .55f));
+            }
             return;
         }
         float pulse = .55f + .25f * (float) Math.sin(System.nanoTime() / 6.0e8 + x * .01);
@@ -258,23 +269,21 @@ public class SkiesScreen extends Screen {
         if (pages.length < 2) return;
         for (int i = 0; i < pages.length; i++) {
             final int n = pages[i];
-            String label = n == 12 ? "Featured" : n == 0 ? "All skies" : n == 2 ? "Menu themes" : TABS[n];
+            String label = n == 0 ? "All skies" : n == 2 ? "Menu themes" : TABS[n];
             button(g, 153 + i * 106, tab == 2 ? 9 : -11, 100, 21, label, tab == n, () -> go(n));
         }
     }
 
-    private static final int[] FEATURED = {0, 5, 2};
-
     private void card(GuiGraphics g, int id, float x, float y, float w, float h) {
         boolean on = selectedSky == id;
         frame(g, "card" + id, x, y, w, h, on);
-        if (id == 0) Ui.sky(g, x + 3, y + 3, w - 6, h - 6, 1, thumb, .8f);
-        else Ui.sky(g, x + 3, y + 3, w - 6, h - 6, id, thumb, 1);
-        Ui.fill(g, x + 3, y + h - 40, w - 6, 37, 5, alpha(0x000000, .55f));
-        Ui.text(g, id == 0 ? "Default Minecraft" : Catalog.SKIES[id].name(), x + 11, y + h - 34, 0xFFFFFFFF);
-        Ui.text(g, id == 0 ? "The classic look." : SKY_TEXT[id], x + 11, y + h - 19, LAVENDER);
-        Ui.outline(g, x + w - 22, y + 10, 12, 12, 6, 0xFFFFFFFF);
-        if (on) Ui.fill(g, x + w - 19, y + 13, 6, 6, 3, 0xFFFFFFFF);
+        Ui.sky(g, x + 3, y + 3, w - 6, h - 6, id == 0 ? 1 : id, thumb, id == 0 ? .8f : 1);
+        Ui.fill(g, x + 3, y + h - 20, w - 6, 17, 4, alpha(0x000000, .6f));
+        String name = id == 0 ? "Default" : Catalog.SKIES[id].name();
+        while (name.length() > 1 && Ui.width(name) > w - 12) name = name.substring(0, name.length() - 1);
+        Ui.centered(g, name, x + w / 2, y + h - 16, 0xFFFFFFFF);
+        Ui.outline(g, x + w - 18, y + 7, 11, 11, 6, 0xFFFFFFFF);
+        if (Config.get.sky == id) Ui.fill(g, x + w - 15, y + 10, 5, 5, 3, 0xFFFFFFFF);
         hits.add(new Hit(x, y, w, h, () -> { selectedSky = id; picked = System.currentTimeMillis(); Sounds.ui(Sounds.SELECT); }));
     }
 
@@ -287,11 +296,12 @@ public class SkiesScreen extends Screen {
     private void visuals(GuiGraphics g) {
         Config c = Config.get;
         panel(g, 153, 15, 470, 442);
-        title(g, tab == 11 ? "Home" : "Visuals", 169, 28, 1.5f, 0xFFFFFFFF);
-        button(g, 526, 25, 86, 22, "View all >", false, () -> go(0));
-        card(g, FEATURED[0], 163, 58, 450, 214);
-        card(g, FEATURED[1], 163, 282, 220, 165);
-        card(g, FEATURED[2], 393, 282, 220, 165);
+        title(g, "Home", 169, 28, 1.5f, 0xFFFFFFFF);
+        List<Catalog.Sky> all = new ArrayList<>();
+        for (Catalog.Sky s : Catalog.SKIES) if (s != null) all.add(s);
+        scrollbar(g, 4, (all.size() + 3) / 4);
+        for (int i = scroll * 4; i < Math.min(all.size(), (scroll + 4) * 4); i++)
+            card(g, all.get(i).id(), 163 + (i % 4) * 114, 58 + (i / 4 - scroll) * 97, 108, 91);
 
         int id = selectedSky;
         panel(g, 631, 15, 182, 442);
@@ -438,7 +448,7 @@ public class SkiesScreen extends Screen {
             if (tab == 0) skyPreview(g); else particlePreview(g);
             float since = (System.currentTimeMillis() - picked) / 300f;
             if (since < 1) Ui.fill(g, 631, 21, 182, 137, 10, alpha(accent(), .5f * (1 - since)));
-        } else if (tab >= 11) visuals(g);
+        } else if (tab == 11) visuals(g);
         else if (tab == 2) themes(g);
         else {
             panel(g, 153, 15, 666, 442);
@@ -700,14 +710,17 @@ public class SkiesScreen extends Screen {
                 BlockOverlay.Puddle w = Config.get.puddle;
                 flag(g, a, 90, "Puddle Shine", w.enabled, () -> w.enabled = !w.enabled);
                 flag(g, a, 122, "Top face only", w.topOnly, () -> w.topOnly = !w.topOnly);
-                y = rgb(g, a, 160, "Reflection", w.color, v -> w.color = v);
+                flag(g, a, 154, "Water on nearby ground", w.nearby, () -> w.nearby = !w.nearby);
+                flag(g, a, 186, "Jump ripples", w.ripple, () -> w.ripple = !w.ripple);
+                y = rgb(g, a, 224, "Reflection", w.color, v -> w.color = v);
                 Ui.fill(g, a, y, 300, 14, 5, 0xFF000000 | w.color);
                 z = amount(g, b, z, "Shine intensity", w.shine, 0, 2, "x", v -> w.shine = v);
                 z = amount(g, b, z, "Opacity", w.opacity, 0, 1, "%", v -> w.opacity = v);
                 z = amount(g, b, z, "Animation speed", w.speed, 0, 3, "x", v -> w.speed = v);
                 z = amount(g, b, z, "Reflection movement", w.movement, 0, 2, "x", v -> w.movement = v);
                 z = amount(g, b, z, "Surface ripple", w.distortion, 0, 1, "%", v -> w.distortion = v);
-                wrap(g, "Works on its own or on top of any outline style. Uses the range and held-item rules from Target.", a, y + 28, 300);
+                z = amount(g, b, z, "Nearby radius", w.radius, 1, 7, " blocks", v -> w.radius = v);
+                wrap(g, "Held-item and range rules apply to the block you look at.", b, z + 6, 300);
             }
             default -> {
                 button(g, a, y, 300, 26, "Color mode: " + BlockOverlay.COLOR_MODES[o.colorMode], false, () -> o.colorMode = (o.colorMode + 1) % BlockOverlay.COLOR_MODES.length);
