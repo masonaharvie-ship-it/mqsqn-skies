@@ -41,6 +41,8 @@ public final class Config {
 
     public BlockOverlay.Puddle puddle = new BlockOverlay.Puddle();
 
+    public Fx.Settings fx = new Fx.Settings();
+
     public Emotes.Settings dances = new Emotes.Settings();
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

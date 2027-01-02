@@ -84,3 +84,8 @@ Pose keys are described at the top of Dances.java. "~name" mirrors a pose.
 - New sidebar, Home/Visuals preview cards, sky settings panel, Enable Stars and Enable Clouds.
 - Settings > Glass menu style turns the neutral look off. No background blur.
 - Block Overlays > Style > Apply Violet Energy look.
+
+## Effects, purple Home (not yet compiled or tested in game)
+- Menu > Skies > Effects: Reflection FX, Particle Overdrive, Glow Blocks, Magic Particles, Shader Depth, Ender Particles. All off by default.
+- Reflections are a shader imitation, not a true mirror. Shader Depth is haze, screen tint and light halos, not a shader pack.
+- Home shows your skin, name, playtime, player kills, deaths, and balance if the server's sidebar lists it.

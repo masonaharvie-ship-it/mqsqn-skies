@@ -79,7 +79,7 @@ final class BlockOverlay {
         return state.isAir() ? null : new Target(hit.getBlockPos().immutable(), state, distance);
     }
 
-    private static final RenderType TYPE = type();
+    static final RenderType TYPE = type();
 
     private static RenderType type() {
         RenderPipeline p = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
@@ -95,8 +95,9 @@ final class BlockOverlay {
         Minecraft mc = Minecraft.getInstance();
         Puddle water = Config.get.puddle;
         Settings o = Config.get.overlay;
-        if (!o.enabled && !water.enabled) { last = null; return; }
-        if (water.enabled) around(pose, buffers, cam, water);
+        boolean wet = water.enabled || Config.get.fx.reflect.on;
+        if (!o.enabled && !wet) { last = null; return; }
+        if (wet) around(pose, buffers, cam, water);
         Target t = target();
         if (t == null) { last = null; return; }
         long now = System.nanoTime();
@@ -177,24 +178,6 @@ final class BlockOverlay {
         }
         grounded = ground;
         if (ground) groundY = feet.y;
-
-        if (w.nearby) {
-            VertexConsumer out = buffers.getBuffer(WATER);
-            double time = (now / 1.0e9) % 3600.0;
-            int r = (int) Math.ceil(w.radius);
-            BlockPos center = BlockPos.containing(feet.x, feet.y - .01, feet.z);
-            for (BlockPos b : BlockPos.betweenClosed(center.offset(-r, -2, -r), center.offset(r, 1, r))) {
-                double dx = b.getX() + .5 - feet.x, dz = b.getZ() + .5 - feet.z;
-                float fade = (float) Math.min(1, w.radius + .5 - Math.sqrt(dx * dx + dz * dz));
-                if (fade <= 0) continue;
-                BlockState state = mc.level.getBlockState(b);
-                if (state.isAir() || state.getShape(mc.level, b).isEmpty()) continue;
-                // only surfaces with open space above them
-                if (!mc.level.getBlockState(b.above()).getCollisionShape(mc.level, b.above()).isEmpty()) continue;
-                puddle(pose, out, cam, b.immutable(), state, w, time, fade * .7f, true, true);
-            }
-            buffers.endBatch(WATER);
-        }
 
         RIPPLES.removeIf(p -> now - p.start() > 1_200_000_000L);
         if (!w.ripple || RIPPLES.isEmpty()) return;
@@ -303,7 +286,7 @@ final class BlockOverlay {
     }
 
     /** One edge as a ribbon turned towards the camera; the shader draws the line and its glow. */
-    private static void edge(VertexConsumer out, PoseStack.Pose pose, Settings o, float x0, float y0, float z0,
+    static void edge(VertexConsumer out, PoseStack.Pose pose, Settings o, float x0, float y0, float z0,
                              float x1, float y1, float z1, int color, float alpha) {
         float mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2;
         float dist = (float) Math.sqrt(mx * mx + my * my + mz * mz);

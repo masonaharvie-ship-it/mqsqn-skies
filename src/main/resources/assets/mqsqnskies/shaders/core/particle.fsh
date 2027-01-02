@@ -24,6 +24,11 @@ void main() {
     else if (shape == 13) core = smoothstep(0.06, 0.0, r - (0.45 + 0.4 * abs(cos(a * 2.5)))) * (0.5 + 0.5 * r);
     else if (shape == 14) core = step(length(vec2(p.x, (p.y - 0.1) * 1.6)), 0.75) * step(0.1, p.y) + step(q.x, 0.16) * step(-0.6, p.y) * step(p.y, 0.1);
     else if (shape == 15) core = step(max(q.x, q.y), 0.55) * (0.4 + 0.6 * step(0.5, fract(p.y * 3.0)));
+    else if (shape == 17) { // faceted crystal
+        float body = q.x * 1.9 + q.y - 0.92;
+        float inside = smoothstep(0.04, -0.04, body);
+        core = inside * (0.35 + 0.3 * step(0.0, p.x) + 0.25 * step(0.25, p.y)) + exp(-body * body * 220.0) * 0.8 + inside * smoothstep(0.05, 0.0, q.x) * 0.5;
+    }
     else core = exp(-abs(p.x - 0.3 * sign(sin(p.y * 7.0)) * fract(abs(p.y) * 3.0)) * 22.0) * (1.0 - q.y);
     float alpha = clamp(core + exp(-r * r * 5.0) * 0.25, 0.0, 1.0) * smoothstep(1.0, 0.75, r) * col.a;
     if (alpha < 0.01) discard;

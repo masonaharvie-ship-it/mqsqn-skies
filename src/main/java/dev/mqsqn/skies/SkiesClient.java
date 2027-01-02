@@ -25,6 +25,7 @@ public class SkiesClient implements ClientModInitializer {
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, cat));
         KeyMapping play = media("play", cat), next = media("next", cat), prev = media("previous", cat);
         Emotes.init(cat);
+        HudElementRegistry.addFirst(Identifier.fromNamespaceAndPath("mqsqnskies", "shader_depth"), (g, delta) -> Fx.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("mqsqnskies", "target_block"), (g, delta) -> BlockOverlay.hud(g));
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("mqsqnskies", "now_playing"), (g, delta) -> NowPlaying.hud(g));
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
