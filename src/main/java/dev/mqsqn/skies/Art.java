@@ -8,7 +8,7 @@ import net.minecraft.resources.Identifier;
 final class Art {
     private static void blit(GuiGraphics g, String name, int tw, int th, int color) {
         g.blit(RenderPipelines.GUI_TEXTURED, Identifier.fromNamespaceAndPath("mqsqnskies", "textures/gui/" + name + ".png"),
-            0, 0, 0f, 0f, tw, th, tw, th, color);
+            0, 0, 0f, 0f, tw, th, tw, th, Ui.faded(color));
     }
     static void draw(GuiGraphics g, String name, int tw, int th, float x, float y, float w, float h, int color) {
         g.pose().pushMatrix();

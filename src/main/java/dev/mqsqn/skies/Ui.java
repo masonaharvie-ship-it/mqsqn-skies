@@ -26,6 +26,8 @@ final class Ui {
     private static final RenderPipeline PARTICLE = pipeline("gui_particle", "particle", "particle", BlendFunction.LIGHTNING, false);
     private static final Style TEXT = Style.EMPTY.withFont(new FontDescription.Resource(id("ui")));
     private static final Style LOGO = Style.EMPTY.withFont(new FontDescription.Resource(id("logo")));
+    static float fade = 1; // below 1 while the menu closes
+    static int faded(int c) { return fade >= 1 ? c : c & 0xFFFFFF | Math.round((c >>> 24) * fade) << 24; }
     static float pixelScale = 2; // physical pixels per menu unit
 
     static void init() {}
@@ -63,7 +65,7 @@ final class Ui {
 
     private static void shape(GuiGraphics g, float x, float y, float w, float h, float radius, float mode, int color) {
         float r = radius * pixelScale, m = mode * pixelScale;
-        quad(g, RECT, x, y, w, h, r, m, r, m, color);
+        quad(g, RECT, x, y, w, h, r, m, r, m, faded(color));
     }
     static void fill(GuiGraphics g, float x, float y, float w, float h, float radius, int color) { shape(g, x, y, w, h, radius, 0, color); }
     static void outline(GuiGraphics g, float x, float y, float w, float h, float radius, int color) { shape(g, x, y, w, h, radius, .8f, color); }
@@ -86,7 +88,7 @@ final class Ui {
 
     static void particle(GuiGraphics g, float cx, float cy, float r, int shape, int argb) {
         float u = shape * 2;
-        quad(g, PARTICLE, cx - r, cy - r, r * 2, r * 2, u, 1, u + 1, 0, argb);
+        quad(g, PARTICLE, cx - r, cy - r, r * 2, r * 2, u, 1, u + 1, 0, faded(argb));
     }
 
     private static int byt(float f) { return Math.round(Math.max(0, Math.min(1, f)) * 255); }
@@ -102,7 +104,7 @@ final class Ui {
         if (!moving && Text.ready()) { Text.draw(g, s, x, y, color); return; }
         g.pose().pushMatrix();
         g.pose().translate(x, y);
-        g.drawString(font(), ui(s), 0, 0, color, false);
+        g.drawString(font(), ui(s), 0, 0, faded(color), false);
         g.pose().popMatrix();
     }
     static void centered(GuiGraphics g, String s, float cx, float y, int color) { text(g, s, cx - width(s) / 2f, y, color); }

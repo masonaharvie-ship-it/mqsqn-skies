@@ -21,15 +21,14 @@ final class EmoteWheelScreen extends Screen {
         double dx = mouseX - cx, dy = mouseY - cy;
         over = dx * dx + dy * dy < 400 ? -1 : (int) Math.floorMod(Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)), 8L);
         Ui.pixelScale = (float) minecraft.getWindow().getGuiScale();
-        int accent = Themes.ALL[SkiesScreen.current()].accent();
+        int accent = UiTheme.accent();
         for (int i = 0; i < 8; i++) {
             float x = cx + (float) Math.sin(i * Math.PI / 4) * r, y = cy - (float) Math.cos(i * Math.PI / 4) * r;
             String name = Config.get.dances.slots[i];
-            Ui.fill(g, x - 42, y - 13, 84, 26, 8, Themes.rgb(i == over ? accent : 0x1A0C30, .85f));
-            Ui.outline(g, x - 42, y - 13, 84, 26, 8, Themes.rgb(accent, 1));
+            UiTheme.box(g, x - 42, y - 13, 84, 26, 8, Themes.rgb(i == over ? accent : UiTheme.PANEL, .85f), accent, i == over ? 1 : .6f);
             Ui.centered(g, name == null ? "empty" : name, x, y - 4, 0xFFFFFFFF);
         }
-        Ui.centered(g, "Only you see dances", cx, cy - 4, 0xFFC9A8F5);
+        Ui.centered(g, "Only you see dances", cx, cy - 4, UiTheme.MUTED);
     }
 
     private void choose() {

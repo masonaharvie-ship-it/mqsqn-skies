@@ -60,7 +60,7 @@ final class Text {
             g.pose().scale(1 / gui, 1 / gui);
             g.pose().translate(Math.round(p.x * gui) - 2, Math.round(p.y * gui) - t.ascent);
         }
-        g.blit(RenderPipelines.GUI_TEXTURED, t.id, 0, 0, 0f, 0f, t.w, t.h, t.w, t.h, color);
+        g.blit(RenderPipelines.GUI_TEXTURED, t.id, 0, 0, 0f, 0f, t.w, t.h, t.w, t.h, Ui.faded(color));
         g.pose().popMatrix();
     }
 

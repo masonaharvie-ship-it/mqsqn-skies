@@ -30,6 +30,7 @@ public final class Config {
     public float[] uiVolume = {.7f, .7f, .6f, .5f, .25f, .6f};
     public float logoGlow = .7f;
     public boolean glass = true, stars;
+    public int style; // 1 once the MQSQN purple look has been switched on for an older config
     public boolean logoPulse = true;
     public int menuTheme = 0, pDirection = 0;
     public boolean themeParticles = true, seasonal;
@@ -59,6 +60,7 @@ public final class Config {
                     if (c.sky == 56) c.sky = 7; // removed sky
                     c.favorites.remove(56);
                     if (c.dances.slots.length != 8) c.dances.slots = java.util.Arrays.copyOf(c.dances.slots, 8);
+                    if (c.style < 1) { c.glass = true; c.style = 1; }
                     return c;
                 }
             }

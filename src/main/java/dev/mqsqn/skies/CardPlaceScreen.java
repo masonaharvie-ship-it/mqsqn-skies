@@ -35,8 +35,7 @@ final class CardPlaceScreen extends Screen {
 
     private void button(GuiGraphics g, float x, float y, String label, int mx, int my) {
         boolean over = mx >= x && mx < x + 100 && my >= y && my < y + 22;
-        Ui.fill(g, x, y, 100, 22, 7, over ? 0xE06A3AC0 : 0xC02C1C55);
-        Ui.outline(g, x, y, 100, 22, 7, 0xFFC9A8F5);
+        UiTheme.box(g, x, y, 100, 22, 7, over ? 0xE06A1FC4 : 0xD9230C48, UiTheme.accent(), over ? 1 : .6f);
         Ui.centered(g, label, x + 50, y + 7, 0xFFFFFFFF);
     }
 
