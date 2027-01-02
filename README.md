@@ -74,3 +74,8 @@ Put a .json file in config/mqsqnskies_dances/ and restart:
  "poses":{"up":"ra=170,30 la=170,30","side":"hip=2,1 lean=0,0,10"},
  "steps":"up:1 side:1 ~side:1"}
 Pose keys are described at the top of Dances.java. "~name" mirrors a pose.
+
+## Puddle Shine and Corners (not yet compiled or tested in game)
+- Menu > Block Overlays > Puddle Shine: a water layer with its own toggle, stacking with any outline style.
+- The ripple distorts the water pattern only, not the block texture behind it.
+- New "Corners" outline style.

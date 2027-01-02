@@ -24,9 +24,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 /** Glowing outline around the one block under the crosshair. */
 final class BlockOverlay {
-    static final String[] STYLES = {"Soft Glow", "Neon", "Electric", "Rainbow", "Pulse", "Crystal", "Galaxy", "Minimal"};
+    static final String[] STYLES = {"Soft Glow", "Neon", "Electric", "Rainbow", "Pulse", "Crystal", "Galaxy", "Minimal", "Corners"};
     static final String[] COLOR_MODES = {"Custom", "Rainbow", "Theme Matching", "Automatic", "Static"};
-    private static final int SOFT = 0, ELECTRIC = 2, RAINBOW = 3, PULSE = 4, CRYSTAL = 5, GALAXY = 6;
+    private static final int SOFT = 0, ELECTRIC = 2, RAINBOW = 3, PULSE = 4, CRYSTAL = 5, GALAXY = 6, CORNERS = 8;
 
     static final class Settings {
         public boolean enabled, showName, showDistance, onlyHolding;
@@ -37,11 +37,18 @@ final class BlockOverlay {
         public float maxDistance = 6, fade = .12f;
     }
 
+    /** A glossy water layer on the targeted block. Independent of the outline above. */
+    static final class Puddle {
+        public boolean enabled, topOnly;
+        public int color = 0xCFEAFF;
+        public float shine = 1, opacity = .7f, speed = 1, movement = 1, distortion = .5f;
+    }
+
     static void style(Settings o, int s) {
         o.style = s;
-        o.thickness = new float[] {1.2f, 1.8f, 1, 1.4f, 1.4f, 1.2f, 1.3f, .7f}[s];
-        o.glow = new float[] {.7f, 1, .8f, .7f, .7f, .6f, .8f, 0}[s];
-        o.glowRadius = new float[] {.07f, .1f, .08f, .07f, .08f, .06f, .09f, 0}[s];
+        o.thickness = new float[] {1.2f, 1.8f, 1, 1.4f, 1.4f, 1.2f, 1.3f, .7f, 1.6f}[s];
+        o.glow = new float[] {.7f, 1, .8f, .7f, .7f, .6f, .8f, 0, .6f}[s];
+        o.glowRadius = new float[] {.07f, .1f, .08f, .07f, .08f, .06f, .09f, 0, .06f}[s];
     }
 
     private record Target(BlockPos pos, BlockState state, double distance) {}
@@ -60,7 +67,7 @@ final class BlockOverlay {
     private static Target target() {
         Minecraft mc = Minecraft.getInstance();
         Settings o = Config.get.overlay;
-        if (!o.enabled || mc.level == null || mc.player == null || mc.player.isSpectator()) return null;
+        if (mc.level == null || mc.player == null || mc.player.isSpectator()) return null;
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         if (o.onlyHolding && (o.item.isEmpty() || !o.item.equals(heldItem())
                 && !o.item.equals(BuiltInRegistries.ITEM.getKey(mc.player.getOffhandItem().getItem()).getPath()))) return null;
@@ -84,13 +91,17 @@ final class BlockOverlay {
 
     static void render(PoseStack.Pose pose, MultiBufferSource.BufferSource buffers, Vec3 cam) {
         Minecraft mc = Minecraft.getInstance();
+        Puddle water = Config.get.puddle;
+        Settings o = Config.get.overlay;
+        if (!o.enabled && !water.enabled) { last = null; return; }
         Target t = target();
         if (t == null) { last = null; return; }
         long now = System.nanoTime();
         if (!t.pos().equals(last)) { last = t.pos(); since = now; }
-        Settings o = Config.get.overlay;
         float in = o.fade <= 0 ? 1 : Math.min(1, (now - since) / 1.0e9f / o.fade);
         double time = (now / 1.0e9) % 3600.0;
+        if (water.enabled) puddle(pose, buffers, cam, t, water, time, in);
+        if (!o.enabled) return;
         int base = BlockSets.signature(name(t.state()));
         VertexConsumer out = buffers.getBuffer(TYPE);
         BlockPos b = t.pos();
@@ -103,6 +114,12 @@ final class BlockOverlay {
             int color = color(o, base, where, time);
             float alpha = o.opacity * in;
             if (o.style == PULSE) alpha *= 1 - o.pulse * (.5f + .5f * (float) Math.sin(time * 3 * o.animSpeed));
+            if (o.style == CORNERS) { // a short stub at each end of every edge
+                float k = .25f, dx = (x1 - x0) * k, dy = (y1 - y0) * k, dz = (z1 - z0) * k;
+                edge(out, pose, o, x0, y0, z0, x0 + dx, y0 + dy, z0 + dz, color, alpha);
+                edge(out, pose, o, x1 - dx, y1 - dy, z1 - dz, x1, y1, z1, color, alpha);
+                return;
+            }
             if (o.style != ELECTRIC) { edge(out, pose, o, x0, y0, z0, x1, y1, z1, color, alpha); return; }
             // electric: a jagged path that changes several times a second
             long beat = (long) (time * 12 * o.animSpeed);
@@ -120,11 +137,62 @@ final class BlockOverlay {
         buffers.endBatch(TYPE);
     }
 
+    private static final RenderType WATER = waterType();
+
+    private static RenderType waterType() {
+        RenderPipeline p = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.MATRICES_PROJECTION_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath("mqsqnskies", "pipeline/puddle"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("mqsqnskies", "core/outline"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("mqsqnskies", "core/puddle"))
+            .withVertexFormat(DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS)
+            .withBlend(BlendFunction.TRANSLUCENT).withDepthWrite(false).withCull(false).build());
+        return RenderType.create("mqsqnskies_puddle", RenderSetup.builder(p).createRenderSetup());
+    }
+
+    /** Water on every face of the block's shape that is turned towards the camera. */
+    private static void puddle(PoseStack.Pose pose, MultiBufferSource.BufferSource buffers, Vec3 cam, Target t,
+                               Puddle w, double time, float in) {
+        Minecraft mc = Minecraft.getInstance();
+        VertexConsumer out = buffers.getBuffer(WATER);
+        BlockPos b = t.pos();
+        // the shader has no uniforms: phase and settings travel in the texture coordinate
+        float phase = (float) Math.floor((time * w.speed * .12 % 1.0) * 1024);
+        float packed = Math.round(w.shine * 10) + 21 * Math.round(w.movement * 10) + 441 * Math.round(w.distortion * 10);
+        t.state().getShape(mc.level, b, CollisionContext.of(mc.player)).forAllBoxes((ax, ay, az, bx, by, bz) -> {
+            double[] lo = {ax, ay, az}, hi = {bx, by, bz};
+            double[] origin = {b.getX() - cam.x, b.getY() - cam.y, b.getZ() - cam.z};
+            for (int axis = 0; axis < 3; axis++) {
+                for (int side = 0; side < 2; side++) {
+                    if (w.topOnly && (axis != 1 || side != 1)) continue;
+                    double plane = origin[axis] + (side == 0 ? lo[axis] - .002 : hi[axis] + .002);
+                    if (side == 0 ? plane <= 0 : plane >= 0) continue; // facing away
+                    int ua = axis == 0 ? 2 : 0, va = axis == 1 ? 2 : 1;
+                    for (int c = 0; c < 4; c++) {
+                        double u = c == 1 || c == 2 ? hi[ua] : lo[ua];
+                        double v = c >= 2 ? hi[va] : lo[va];
+                        double[] p = new double[3];
+                        p[axis] = plane;
+                        p[ua] = origin[ua] + u;
+                        p[va] = origin[va] + v;
+                        double dist = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+                        // water reflects more when seen at a low angle
+                        double grazing = 1 - Math.min(1, Math.abs(p[axis]) / Math.max(1e-4, dist));
+                        double alpha = w.opacity * in * (.65 + .35 * grazing);
+                        int argb = (int) Math.round(Math.max(0, Math.min(1, alpha)) * 255) << 24 | (w.color & 0xFFFFFF);
+                        out.addVertex(pose, (float) p[0], (float) p[1], (float) p[2])
+                           .setUv(phase * 4 + (float) u, packed * 4 + (float) v).setColor(argb);
+                    }
+                }
+            }
+        });
+        buffers.endBatch(WATER);
+    }
+
     /** Optional block name and distance under the crosshair. */
     static void hud(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         Settings o = Config.get.overlay;
-        if (!o.showName && !o.showDistance || mc.screen != null || mc.options.hideGui) return;
+        if (!o.enabled || !o.showName && !o.showDistance || mc.screen != null || mc.options.hideGui) return;
         Target t = target();
         if (t == null) return;
         String text = o.showName ? t.state().getBlock().getName().getString() : "";

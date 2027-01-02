@@ -38,6 +38,8 @@ public final class Config {
     public NowPlaying.Card card = new NowPlaying.Card();
     public BlockOverlay.Settings overlay = new BlockOverlay.Settings();
 
+    public BlockOverlay.Puddle puddle = new BlockOverlay.Puddle();
+
     public Emotes.Settings dances = new Emotes.Settings();
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

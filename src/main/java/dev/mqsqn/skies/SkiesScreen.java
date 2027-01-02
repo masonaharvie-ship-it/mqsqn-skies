@@ -558,7 +558,7 @@ public class SkiesScreen extends Screen {
         }
     }
 
-    private static final String[] OVERLAY_PAGES = {"Style", "Target", "Color & Glow"};
+    private static final String[] OVERLAY_PAGES = {"Style", "Target", "Color & Glow", "Puddle Shine"};
     private int overlayPage;
 
     private void overlays(GuiGraphics g) {
@@ -576,7 +576,7 @@ public class SkiesScreen extends Screen {
                     final int k = i;
                     button(g, a + (i % 4) * 160, 130 + (i / 4) * 40, 154, 32, BlockOverlay.STYLES[i], o.style == i, () -> BlockOverlay.style(o, k));
                 }
-                wrap(g, "Outlines only the block your crosshair is on, while it is within reach.", a, 224, 620);
+                wrap(g, "Outlines only the block your crosshair is on, while it is within reach.", a, 264, 620);
             }
             case 1 -> {
                 flag(g, a, 90, "Show block name", o.showName, () -> o.showName = !o.showName);
@@ -587,6 +587,19 @@ public class SkiesScreen extends Screen {
                 z = amount(g, b, z, "Longest outline distance", o.maxDistance, 1, 6, " blocks", v -> o.maxDistance = v);
                 wrap(g, "This can only shorten the outline range. It never changes how far you can reach.", b, z + 4, 300);
                 amount(g, b, z + 50, "Switch fade", o.fade, 0, .4f, "s", v -> o.fade = v);
+            }
+            case 3 -> {
+                BlockOverlay.Puddle w = Config.get.puddle;
+                flag(g, a, 90, "Puddle Shine", w.enabled, () -> w.enabled = !w.enabled);
+                flag(g, a, 122, "Top face only", w.topOnly, () -> w.topOnly = !w.topOnly);
+                y = rgb(g, a, 160, "Reflection", w.color, v -> w.color = v);
+                Ui.fill(g, a, y, 300, 14, 5, 0xFF000000 | w.color);
+                z = amount(g, b, z, "Shine intensity", w.shine, 0, 2, "x", v -> w.shine = v);
+                z = amount(g, b, z, "Opacity", w.opacity, 0, 1, "%", v -> w.opacity = v);
+                z = amount(g, b, z, "Animation speed", w.speed, 0, 3, "x", v -> w.speed = v);
+                z = amount(g, b, z, "Reflection movement", w.movement, 0, 2, "x", v -> w.movement = v);
+                z = amount(g, b, z, "Surface ripple", w.distortion, 0, 1, "%", v -> w.distortion = v);
+                wrap(g, "Works on its own or on top of any outline style. Uses the range and held-item rules from Target.", a, y + 28, 300);
             }
             default -> {
                 button(g, a, y, 300, 26, "Color mode: " + BlockOverlay.COLOR_MODES[o.colorMode], false, () -> o.colorMode = (o.colorMode + 1) % BlockOverlay.COLOR_MODES.length);
