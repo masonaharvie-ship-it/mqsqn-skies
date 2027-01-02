@@ -105,8 +105,8 @@ final class BlockOverlay {
         float in = o.fade <= 0 ? 1 : Math.min(1, (now - since) / 1.0e9f / o.fade);
         double time = (now / 1.0e9) % 3600.0;
         if (water.enabled) {
-            VertexConsumer wet = buffers.getBuffer(WATER);
-            puddle(pose, wet, cam, t.pos(), t.state(), water, time, in, water.topOnly, false);
+            VertexConsumer film = buffers.getBuffer(WATER);
+            puddle(pose, film, cam, t.pos(), t.state(), water, time, in, water.topOnly, false);
             buffers.endBatch(WATER);
         }
         if (!o.enabled) return;
