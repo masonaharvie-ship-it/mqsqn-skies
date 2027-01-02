@@ -296,7 +296,36 @@ public class SkiesScreen extends Screen {
 
     private int stat(Identifier id) { return minecraft.player.getStats().getValue(Stats.CUSTOM.get(id)); }
 
-    private void character(GuiGraphics g, float x, float y, float w, float h) {
+    // ---- Home screen: every number is the 1672x941 reference divided by two ----
+    private static final String[] ACTS = {"Griddy", "Floss", "Dab", "Renegade"};
+    private int act; // 0 idle, 1 walking in place, 2+ an emote
+    private long actStart;
+    private float turn = 22, frameDt;
+
+    private void box(GuiGraphics g, float x, float y, float w, float h, float r, int fill) {
+        Ui.halo(g, x, y, w, h, r, 7, 0x669A35FF);
+        Ui.fill(g, x, y, w, h, r, fill);
+        Ui.outline(g, x, y, w, h, r, 0xFFB955FF);
+        Ui.outline(g, x + .7f, y + .7f, w - 1.4f, h - 1.4f, r - .7f, 0xB3C77DFF);
+    }
+
+    private boolean over(String key, float x, float y, float w, float h) {
+        boolean o = mx >= x && mx < x + w && my >= y && my < y + h;
+        if (o) hoverNow = key;
+        return o;
+    }
+
+    private void label(GuiGraphics g, String s, float x, float cy, float size, int color) {
+        title(g, s, x, cy - 4.5f * size, size, color);
+    }
+    private void middle(GuiGraphics g, String s, float cx, float cy, float size, int color) {
+        label(g, s, cx - Ui.width(s) * size / 2, cy, size, color);
+    }
+    private static void image(GuiGraphics g, String name, int tw, int th, float x, float y) {
+        Art.draw(g, name, tw, th, x, y, tw / 2f, th / 2f, 0xFFFFFFFF);
+    }
+
+    private void character(GuiGraphics g) {
         if (wideModel == null) {
             wideModel = new PlayerModel(minecraft.getEntityModels().bakeLayer(ModelLayers.PLAYER), false);
             slimModel = new PlayerModel(minecraft.getEntityModels().bakeLayer(ModelLayers.PLAYER_SLIM), true);
@@ -304,73 +333,128 @@ public class SkiesScreen extends Screen {
         var skin = minecraft.player.getSkin();
         PlayerModel model = skin.model() == PlayerModelType.SLIM ? slimModel : wideModel;
         model.resetPose();
+        float t = (System.nanoTime() - actStart) / 1.0e9f, in = Math.min(1, t * 4);
+        if (act == 1) {
+            float swing = (float) Math.sin(t * 6) * .7f * in;
+            model.rightLeg.xRot = swing; model.leftLeg.xRot = -swing;
+            model.rightArm.xRot = -swing; model.leftArm.xRot = swing;
+        } else if (act > 1) {
+            Dances.Dance d = Emotes.find(ACTS[act - 2]);
+            if (d != null) Emotes.blend(model, Dances.sample(d, t * d.bpm() / 60, true), in);
+        }
+        if (act > 0) turn = (turn + frameDt * 45) % 360;
+        else turn += (((22 - turn) % 360 + 540) % 360 - 180) * step * .5f;
+
+        // this call ignores the 2D transform, so convert the box to screen units
         float zoom = Ui.pixelScale / (float) minecraft.getWindow().getGuiScale();
-        int x0 = Math.round(ox + x * zoom), y0 = Math.round(oy + y * zoom);
-        int x1 = Math.round(ox + (x + w) * zoom), y1 = Math.round(oy + (y + h) * zoom);
-        g.submitSkinRenderState(model, skin.body().texturePath(), (y1 - y0) / 2.3f, -5, 22, -1.0625f, x0, y0, x1, y1);
+        int x0 = Math.round(ox + 240 * zoom), y0 = Math.round(oy + 76 * zoom);
+        int x1 = Math.round(ox + 400 * zoom), y1 = Math.round(oy + 296 * zoom);
+        g.submitSkinRenderState(model, skin.body().texturePath(), (y1 - y0) / 2.44f, -5, turn, -1.0625f, x0, y0, x1, y1);
+        hits.add(new Hit(240, 85, 160, 205, () -> {
+            act = (act + 1) % (ACTS.length + 2);
+            actStart = System.nanoTime();
+        }));
+    }
+
+    private void homeSidebar(GuiGraphics g) {
+        box(g, 64.5f, 70.5f, 143, 332, 14, 0xD9170A2E);
+        image(g, "home_logo", 256, 182, 73, 39);
+        String[] icons = {"home", "skies", "particles", "overlays", "emotes", "sounds", "hud", "settings", "about"};
+        float[] rows = {147.5f, 176, 201, 225, 249, 273.5f, 297, 321, 345};
+        for (int q = 0; q < NAV.length; q++) {
+            final int n = GROUPS[q][0];
+            float y = rows[q];
+            if (q == 0) box(g, 77.5f, 134.5f, 117.5f, 25.5f, 8, 0xCC6A1FC4);
+            else if (over("nav" + q, 77.5f, y - 12, 117.5f, 24)) Ui.fill(g, 77.5f, y - 12, 117.5f, 24, 8, 0x40B56CFF);
+            image(g, "home_i_" + icons[q], 44, 42, 85.5f, y - 10.5f);
+            label(g, NAV[q], 124, y, .92f, BRIGHT);
+            if (q > 0) hits.add(new Hit(77.5f, y - 12, 117.5f, 24, () -> go(n)));
+        }
+        boolean hot = over("tiktok", 77.5f, 362, 118.5f, 35);
+        box(g, 77.5f, 362, 118.5f, 35, 9, hot ? 0xCC3A1670 : 0x99230C48);
+        image(g, "home_tiktok", 54, 56, 85.5f, 365.5f);
+        label(g, "TikTok", 123.5f, 373, .96f, BRIGHT);
+        label(g, "@mqsqn.alt", 123.5f, 385.5f, .84f, 0xFFD9C8F5);
+        label(g, "\u203A", 184, 379, 2.6f, BRIGHT);
+        hits.add(new Hit(77.5f, 362, 118.5f, 35, () -> openLink("https://www.tiktok.com/@mqsqn.alt")));
+    }
+
+    private void windowButtons(GuiGraphics g) {
+        for (int i = 0; i < 2; i++) {
+            float x = i == 0 ? 704.5f : 742.5f;
+            boolean hot = over("window" + i, x, 38, 28, 26.5f);
+            box(g, x, 38, 28, 26.5f, 8, hot ? 0xE63A1670 : 0xCC1B0A36);
+            if (i == 0) Ui.fill(g, x + 9, 50.5f, 10, 2, 1, BRIGHT);
+            else for (int k = -1; k <= 1; k += 2) {
+                g.pose().pushMatrix();
+                g.pose().translate(x + 14, 51.25f);
+                g.pose().rotate(k * .7854f);
+                Ui.fill(g, -7, -1, 14, 2, 1, BRIGHT);
+                g.pose().popMatrix();
+            }
+        }
+        hits.add(new Hit(704.5f, 38, 28, 26.5f, () -> minimized = true));
+        hits.add(new Hit(742.5f, 38, 28, 26.5f, this::onClose));
     }
 
     private void home(GuiGraphics g) {
         if (minecraft.player == null) return;
         String name = minecraft.getUser().getName();
-        double t = (System.nanoTime() / 1.0e9) % 3600;
-        panel(g, 153, 15, 470, 300);
-        // energy rings around the character, each with its own tilt and speed
-        for (int ring = 0; ring < 3; ring++)
-            for (int i = 0; i < 40; i++) {
-                double a = t * (.8 + ring * .45) * (ring == 1 ? -1 : 1) + i * .075 + ring * 2;
-                Ui.particle(g, 250 + (float) Math.cos(a) * (66 - ring * 7), 130 + ring * 55 + (float) Math.sin(a) * 15, 2 + i * .09f, 0,
-                    alpha(0xC060FF, i / 40f));
-            }
-        character(g, 180, 45, 140, 255);
+        box(g, 217.5f, 71, 384.5f, 228, 13, 0x99180933);
+        homeSidebar(g);
+        character(g);
 
-        // crown
+        image(g, "home_crown", 120, 96, 476.5f, 98);
+        String hello = "Hello " + name;
+        float size = Math.min(2.5f, 165f / Math.max(1, Ui.width(hello)));
+        middle(g, hello, 506.5f, 174.5f, size, BRIGHT);
+        middle(g, hello, 506.9f, 174.5f, size, BRIGHT); // second pass thickens the heading
+        float left = 506.5f - (Ui.width("Welcome to ") + Ui.width("MQSQN") + Ui.width(" Client")) * 1.29f / 2;
+        String[] welcome = {"Welcome to ", "MQSQN", " Client"};
         for (int i = 0; i < 3; i++) {
-            Ui.fill(g, 461 + i * 20, 70 - (i == 1 ? 10 : 0), 9, 9, 5, 0xFFD58CFF);
-            Ui.fill(g, 463 + i * 20, 76 - (i == 1 ? 10 : 0), 5, 24 + (i == 1 ? 10 : 0), 2, 0xFFB45CFF);
+            label(g, welcome[i], left, 199, 1.29f, i == 1 ? 0xFFC45CFF : BRIGHT);
+            left += Ui.width(welcome[i]) * 1.29f;
         }
-        Ui.halo(g, 461, 92, 49, 10, 3, 6, alpha(0xB45CFF, .6f));
-        Ui.fill(g, 461, 92, 49, 10, 3, 0xFFB45CFF);
-        String hello = "Hello \"" + name + "\"";
-        float size = Math.min(2.1f, 270f / Math.max(1, Ui.width(hello)));
-        title(g, hello, 486 - Ui.width(hello) * size / 2, 125, size, 0xFFFFFFFF);
-        Ui.centered(g, "Welcome to MQSQN Client", 486, 160, 0xFFFFFFFF);
-        Ui.fill(g, 356, 182, 260, 1, 0, alpha(0xC075FF, .8f));
-        Ui.centered(g, "PLAY  \u2022  CUSTOMIZE  \u2022  ENJOY", 486, 195, LAVENDER);
+        Ui.fill(g, 422.5f, 222, 165, 1.2f, 0, 0xCCB35CFF);
+        middle(g, "PLAY  \u2022  CUSTOMIZE  \u2022  ENJOY", 506.5f, 238.5f, 1.05f, 0xFFE9DCFF);
 
-        panel(g, 631, 60, 182, 255);
-        Ui.text(g, "Player Info", 645, 74, 0xFFFFFFFF);
+        box(g, 609.5f, 71.5f, 168.5f, 225, 13, 0xD9170A2E);
+        image(g, "home_i_player", 42, 42, 623, 82);
+        label(g, "Player Info", 651.5f, 92.5f, 1.27f, BRIGHT);
+        for (float y : new float[] {108, 173, 213.5f}) Ui.fill(g, 622.5f, y, 141.5f, .8f, 0, 0x808F55CC);
+        box(g, 624, 115, 55.5f, 53.5f, 7, 0xFF1B0A36);
         int[] face = Skins.face(name);
-        Ui.outline(g, 643, 95, 52, 52, 8, 0xFFC075FF);
-        if (face.length == 64) for (int i = 0; i < 64; i++) Ui.fill(g, 647 + (i % 8) * 5.5f, 99 + (i / 8) * 5.5f, 5.7f, 5.7f, 0, face[i]);
-        String shortName = name;
-        while (shortName.length() > 1 && Ui.width(shortName) > 104) shortName = shortName.substring(0, shortName.length() - 1);
-        Ui.text(g, shortName, 703, 117, 0xFFFFFFFF);
-        title(g, "$", 646, 164, 2.2f, 0xFF55FF77);
-        Ui.text(g, "Balance", 673, 164, LAVENDER);
-        Ui.text(g, money(), 673, 178, 0xFFFFFFFF);
+        if (face.length == 64) for (int i = 0; i < 64; i++) Ui.fill(g, 628 + (i % 8) * 5.95f, 118 + (i / 8) * 5.95f, 6.15f, 6.15f, 0, face[i]);
+        label(g, name, 688.5f, 136, Math.min(1.23f, 80f / Math.max(1, Ui.width(name))), BRIGHT);
+        image(g, "home_dollar", 40, 58, 625, 178.5f);
+        label(g, "Balance", 656.5f, 185, .92f, 0xFFD9C8F5);
+        String money = money();
+        label(g, money, 656.5f, 199.5f, Math.min(1.5f, 108f / Math.max(1, Ui.width(money))), BRIGHT);
         int minutes = stat(Stats.PLAY_TIME) / 20 / 60;
-        String[][] stats = {{"Playtime", minutes / 60 + "h " + minutes % 60 + "m"},
-            {"Player kills", String.valueOf(stat(Stats.PLAYER_KILLS))}, {"Deaths", String.valueOf(stat(Stats.DEATHS))}};
-        for (int i = 0; i < stats.length; i++) {
-            float y = 213 + i * 30;
-            Ui.fill(g, 647, y, 8, 8, 4, 0xFFC075FF);
-            Ui.text(g, stats[i][0], 663, y, LAVENDER);
-            Ui.text(g, stats[i][1], 801 - Ui.width(stats[i][1]), y, 0xFFFFFFFF);
+        String[][] stats = {{"playtime", "Playtime", minutes / 60 + "h " + minutes % 60 + "m"},
+            {"kills", "Kills", String.format(java.util.Locale.US, "%,d", stat(Stats.PLAYER_KILLS))},
+            {"deaths", "Deaths", String.format(java.util.Locale.US, "%,d", stat(Stats.DEATHS))}};
+        float[] rows = {228.5f, 250.5f, 272.5f};
+        for (int i = 0; i < 3; i++) {
+            image(g, "home_i_" + stats[i][0], 38, 38, 624.5f, rows[i] - 9.5f);
+            label(g, stats[i][1], 656.5f, rows[i], .92f, 0xFFD9C8F5);
+            label(g, stats[i][2], 763.5f - Ui.width(stats[i][2]) * 1.03f, rows[i] + .5f, 1.03f, BRIGHT);
         }
 
-        // feature banners: artwork only, the sidebar does the navigating
-        String[][] banners = {{"Stunning", "Visuals"}, {"High", "Performance"}, {"Powerful", "Features"}, {"Fully", "Customizable"}};
-        int[] skies = {1, 4, 5, 2};
+        // feature cards: artwork only, the sidebar does the navigating
+        String[][] cards = {{"Stunning", "Visuals"}, {"High", "Performance"}, {"Powerful", "Features"}, {"Fully", "Customizable"}};
+        float[][] at = {{217.5f, 124.5f, 221.5f, 278.5f, 327.5f}, {350, 125, 354, 413, 461.5f},
+            {483.5f, 131, 487.5f, 548, 599.5f}, {623.5f, 151, 627.5f, 697, 759}};
+        int[][] art = {{235, 98}, {235, 98}, {247, 98}, {286, 98}};
         for (int i = 0; i < 4; i++) {
-            float x = 153 + i * 166;
-            panel(g, x, 325, 162, 118);
-            Ui.sky(g, x + 5, 330, 152, 68, skies[i], thumb, .85f);
-            Ui.centered(g, banners[i][0], x + 81, 406, 0xFFFFFFFF);
-            Ui.centered(g, banners[i][1], x + 81, 420, 0xFFFFFFFF);
+            float[] a = at[i];
+            box(g, a[0], 308.5f, a[1], 91.5f, 10, 0xE6160930);
+            image(g, "home_c" + (i + 1), art[i][0], art[i][1], a[2], 311.5f);
+            middle(g, cards[i][0], a[3], 370.5f, .95f, BRIGHT);
+            middle(g, cards[i][1], a[3], 383, .95f, BRIGHT);
+            label(g, "\u203A", a[4] - 4, 379, 2.8f, 0xFFD58CFF);
         }
-        Ui.text(g, "MQSQN Client  v1.2.0", 25, 459, LAVENDER);
-        Ui.text(g, "Made for the Minecraft community", 813 - Ui.width("Made for the Minecraft community"), 459, LAVENDER);
+        windowButtons(g);
     }
 
     private static final String[] FX_NAMES = {"Reflection FX", "Particle Overdrive", "Glow Blocks", "Magic Particles", "Shader Depth", "Ender Particles"};
@@ -556,6 +640,7 @@ public class SkiesScreen extends Screen {
         float dt = Math.min(.1f, (nanos - lastFrame) / 1.0e9f);
         lastFrame = nanos;
         step = 1 - (float) Math.exp(-dt * 16);
+        frameDt = dt;
         float closing = closingAt == 0 ? 0 : (System.currentTimeMillis() - closingAt) / 180f;
         if (closing >= 1) { minecraft.setScreen(null); return; }
         open = Math.min(1, open + dt * 4.5f);
@@ -564,7 +649,9 @@ public class SkiesScreen extends Screen {
         fade = Math.min(1, fade + dt * 2.5f);
         hits.clear(); sliders.clear(); hoverNow = "";
 
-        if (dragging == null) scale = Math.min(width / VW, height / VH) * Math.max(.5f, Math.min(1.3f, Config.get.menuScale)) / 1.3f;
+        // Home fills the window like the reference does; the other pages keep their smaller size
+        float wanted = Math.max(.5f, Math.min(1.3f, Config.get.menuScale));
+        if (dragging == null) scale = Math.min(width / VW, height / VH) * (tab == 11 ? Math.min(1, wanted) : wanted / 1.3f);
         float zoom = scale * (.88f + .12f * shown);
         Ui.moving = open < 1 || closing > 0;
         ox = (width - VW * zoom) / 2; oy = (height - VH * zoom) / 2 + (1 - shown) * 30;
@@ -572,7 +659,8 @@ public class SkiesScreen extends Screen {
         Ui.pixelScale = zoom * (float) minecraft.getWindow().getGuiScale();
         Config c = Config.get;
         Themes.Theme th = theme();
-        g.fill(0, 0, width, height, alpha(glass() ? 0x080A10 : th.top(), .35f * shown));
+        if (tab == 11) g.fill(0, 0, width, height, alpha(0x0A0416, .22f * shown)); // the live world stays visible
+        else g.fill(0, 0, width, height, alpha(glass() ? 0x080A10 : th.top(), .35f * shown));
         g.pose().pushMatrix();
         g.pose().translate(ox, oy);
         g.pose().scale(zoom, zoom);
@@ -580,6 +668,17 @@ public class SkiesScreen extends Screen {
         if (minimized) {
             button(g, VW / 2 - 70, 0, 140, 26, "MQSQN'S SKIES  +", true, () -> { minimized = false; slide = 0; });
             g.pose().popMatrix();
+            return;
+        }
+        // Home has no theme art, overlays or click effects
+        if (tab == 11) {
+            home(g);
+            g.pose().popMatrix();
+            Ui.moving = false;
+            if (!hoverNow.equals(hovered)) {
+                if (!hoverNow.isEmpty() && closingAt == 0) Sounds.ui(Sounds.HOVER);
+                hovered = hoverNow;
+            }
             return;
         }
         if (c.backdrop && !glass()) {
@@ -602,8 +701,7 @@ public class SkiesScreen extends Screen {
             if (tab == 0) skyPreview(g); else particlePreview(g);
             float since = (System.currentTimeMillis() - picked) / 300f;
             if (since < 1) Ui.fill(g, 631, 21, 182, 137, 10, alpha(accent(), .5f * (1 - since)));
-        } else if (tab == 11) home(g);
-        else if (tab == 13) effects(g);
+        } else if (tab == 13) effects(g);
         else if (tab == 2) themes(g);
         else {
             panel(g, 153, 15, 666, 442);
